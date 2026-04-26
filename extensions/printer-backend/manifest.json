@@ -1,0 +1,10 @@
+{
+  "applicationId": "js.hadya.printer.backend",
+  "name": "Hadya Printer Backend",
+  "version": "1.0.0",
+  "description": "Backend service for printer operations",
+  "binaryType": "interpreted",
+  "entryFile": "main.js",
+  "commandLinuxUnix": "node ${NL_PATH}/extensions/printer-backend/main.js",
+  "commandWindows": "node ${NL_PATH}\\extensions\\printer-backend\\main.js"
+}

@@ -1,0 +1,19 @@
+{
+  "name": "hadya-printer-backend",
+  "version": "1.0.0",
+  "description": "Hadya Printer Backend Service",
+  "main": "main.js",
+  "scripts": {
+    "start": "node main.js"
+  },
+  "dependencies": {
+    "escpos": "^3.0.0-alpha.6",
+    "escpos-network": "^3.0.0-alpha.5",
+    "express": "^5.1.0",
+    "cors": "^2.8.5",
+    "moment": "^2.30.1",
+    "qrcode": "^1.5.4",
+    "socket.io-client": "^4.6.1",
+    "ws": "^8.16.0"
+  }
+}

@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="uz">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hadya Printer</title>
+    <style>
+      @font-face {
+        font-family: 'Material Icons';
+        font-style: normal;
+        font-weight: 400;
+        src: url('fonts/material-icons.woff2') format('woff2');
+      }
+      .material-icons {
+        font-family: 'Material Icons';
+        font-weight: normal;
+        font-style: normal;
+        font-size: 24px;
+        line-height: 1;
+        letter-spacing: normal;
+        text-transform: none;
+        display: inline-block;
+        white-space: nowrap;
+        word-wrap: normal;
+        direction: ltr;
+        -webkit-font-feature-settings: 'liga';
+        font-feature-settings: 'liga';
+        -webkit-font-smoothing: antialiased;
+      }
+    </style>
+    <link rel="stylesheet" href="styles/main.css" />
+  </head>
+  <body>
+    <script>window.moveTo(0,0);window.resizeTo(screen.availWidth,screen.availHeight);</script>
+    <!-- Custom Titlebar -->
+    <div id="titlebar" style="display:none">
+      <div class="titlebar-drag">
+        <img src="icons/logo.png" alt="Logo" class="titlebar-icon" />
+        <span class="titlebar-title">Hadya Printer</span>
+      </div>
+      <div class="window-controls">
+        <!-- Connection Status Button -->
+        <div class="status-btn-wrap" id="status-btn-wrap">
+          <button id="status-btn" class="control-btn status-btn" title="Ulanish holati">
+            <span class="material-icons">router</span>
+          </button>
+          <div class="status-popup" id="status-popup">
+            <div class="status-popup-item" id="sp-printer">
+              <span class="sp-dot" id="sp-printer-dot"></span>
+              <span class="material-icons">print</span>
+              <div class="sp-info">
+                <span class="sp-label">Printer</span>
+                <span class="sp-val" id="sp-printer-val">Ulanmagan</span>
+              </div>
+              <span class="material-icons sp-arrow">chevron_right</span>
+            </div>
+            <div class="status-popup-item" id="sp-server">
+              <span class="sp-dot" id="sp-server-dot"></span>
+              <span class="material-icons">cloud</span>
+              <div class="sp-info">
+                <span class="sp-label">Backend</span>
+                <span class="sp-val" id="sp-server-val">Ulanmagan</span>
+              </div>
+              <span class="material-icons sp-arrow">chevron_right</span>
+            </div>
+          </div>
+        </div>
+        <button id="refresh-btn" class="control-btn" title="Yangilash">
+          <span class="material-icons">refresh</span>
+        </button>
+        <button id="minimize-btn" class="control-btn" title="Kichraytirish">
+          <span class="material-icons">remove</span>
+        </button>
+        <button id="maximize-btn" class="control-btn" title="Kattalashtirish">
+          <span class="material-icons maximize-icon">crop_square</span>
+          <span class="material-icons unmaximize-icon" style="display: none"
+            >filter_none</span>
+        </button>
+        <button id="close-btn" class="control-btn close-btn" title="Yopish">
+          <span class="material-icons">close</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Login Screen -->
+    <div id="login-screen" class="login-screen">
+      <div class="login-card">
+        <div class="login-header">
+          <div class="login-logo-wrap">
+            <img src="icons/logo.png" alt="Logo" class="login-logo" />
+          </div>
+          <h2>Hadya Printer</h2>
+          <p>Tizimga kirish uchun ma'lumotlaringizni kiriting</p>
+        </div>
+        <form id="login-form" class="login-form">
+          <div class="form-group">
+            <label for="login-phone">Telefon raqam</label>
+            <input
+              type="tel"
+              id="login-phone"
+              placeholder="+998 (90) 123-45-67"
+              maxlength="19"
+              required
+            />
+          </div>
+          <div class="form-group">
+            <label for="login-password">Parol</label>
+            <div class="input-password-wrap">
+              <input type="password" id="login-password" required />
+              <button type="button" id="toggle-password" class="toggle-password-btn">
+                <span class="material-icons" id="toggle-password-icon">visibility</span>
+              </button>
+            </div>
+          </div>
+          <button type="submit" id="login-btn" class="btn btn-primary btn-block">
+            <span id="login-btn-text">Kirish</span>
+            <span class="material-icons" id="login-btn-icon">arrow_forward</span>
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div id="main-content" class="main-content" style="display: none">
+      <!-- Collapsible Header -->
+      <div id="header-section" class="header-section">
+        <!-- User Info Bar -->
+        <div class="user-bar">
+          <div class="user-info">
+            <span class="material-icons">person</span>
+            <span id="user-name">Sotuvchi</span>
+            <span class="divider">|</span>
+            <span class="material-icons">store</span>
+            <span id="branch-name">Filial</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <div class="status-btn-wrap" id="status-btn-wrap-header">
+              <button id="status-btn-header" class="control-btn status-btn" title="Ulanish holati" style="width:32px;height:32px;border:1px solid var(--border);border-radius:8px;background:var(--surface);cursor:pointer;display:flex;align-items:center;justify-content:center;">
+                <span class="material-icons" style="font-size:18px;">router</span>
+              </button>
+            </div>
+            <button id="refresh-btn-header" class="control-btn" title="Yangilash" style="width:32px;height:32px;border:1px solid var(--border);border-radius:8px;background:var(--surface);cursor:pointer;display:flex;align-items:center;justify-content:center;">
+              <span class="material-icons" style="font-size:18px;">refresh</span>
+            </button>
+            <button id="logout-btn" class="btn btn-sm btn-outline">
+              <span class="material-icons">logout</span>
+              Chiqish
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab Navigation -->
+        <div class="tab-navigation">
+          <button class="tab-btn active" data-tab="buyurtmalar">
+            <span class="material-icons">restaurant</span>
+            Buyurtmalar
+            <span class="orders-tab-badge" id="orders-tab-badge" style="display:none">0</span>
+          </button>
+          <button class="tab-btn" data-tab="sotuv">
+            <span class="material-icons">point_of_sale</span>
+            Sotuv
+          </button>
+          <button class="tab-btn" data-tab="tarix">
+            <span class="material-icons">receipt_long</span>
+            Tarix
+          </button>
+          <button class="tab-btn" data-tab="sozlamalar">
+            <span class="material-icons">settings</span>
+            Sozlamalar
+          </button>
+        </div>
+      </div>
+
+      <!-- Header Toggle Button -->
+      <button id="header-toggle" class="header-toggle" title="Header yashirish/ko'rsatish">
+        <span class="material-icons">expand_less</span>
+      </button>
+
+      <!-- Tab Contents -->
+      <div class="tab-contents">
+        <!-- Buyurtmalar Tab -->
+        <div id="tab-buyurtmalar" class="tab-content active">
+          <div class="orders-page">
+            <div class="orders-page-header">
+              <h2 class="orders-page-title">
+                <span class="material-icons">restaurant</span>
+                Aktiv buyurtmalar
+              </h2>
+              <button class="btn btn-sm btn-outline" id="orders-refresh-btn">
+                <span class="material-icons">refresh</span>
+                Yangilash
+              </button>
+            </div>
+            <div class="orders-grid" id="orders-grid">
+              <!-- Skeleton loader - replaced on data load -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Sotuv Tab - Native Sale Layout -->
+        <div id="tab-sotuv" class="tab-content">
+          <div class="sale-layout">
+            <!-- Left: Product Grid -->
+            <div class="sale-products">
+              <!-- Search & Filters -->
+              <div class="sale-toolbar">
+                <div class="sale-search-wrap">
+                  <span class="material-icons">search</span>
+                  <input type="text" id="sale-search" placeholder="Mahsulot qidirish..." autocomplete="off" />
+                </div>
+              </div>
+              <!-- Categories Bar -->
+              <div class="sale-categories" id="sale-categories">
+                <button class="cat-btn active" data-cat="all">Barchasi</button>
+              </div>
+              <!-- Table Selection Modal -->
+              <div class="table-select-overlay" id="table-select-modal" style="display:none">
+                <div class="table-select-modal">
+                  <div class="table-select-header">
+                    <h3>Xizmat turini tanlang</h3>
+                    <button class="sale-modal-close" id="table-select-close">
+                      <span class="material-icons">close</span>
+                    </button>
+                  </div>
+                  <div class="table-select-body" id="table-select-body"></div>
+                </div>
+              </div>
+              <!-- Products Grid -->
+              <div class="sale-product-grid-wrap">
+                <div class="sale-product-grid" id="sale-product-grid">
+                  <!-- Skeleton loader - replaced on data load -->
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Cart -->
+            <div class="sale-cart">
+              <!-- Multi-customer selector -->
+              <div class="cart-tabs">
+                <div class="cart-dropdown" id="cart-dropdown">
+                  <div class="cart-dropdown-trigger" id="cart-tab-list">
+                    <span class="cart-dropdown-label">Savdo 1</span>
+                    <span class="material-icons cart-dropdown-icon">expand_more</span>
+                  </div>
+                  <div class="cart-dropdown-menu" id="cart-dropdown-menu"></div>
+                </div>
+                <button class="cart-tab-add" id="cart-add-btn" title="Yangi savdo">
+                  <span class="material-icons">add</span>
+                  <span>Yangi</span>
+                </button>
+                <button class="cart-tab-remove" id="cart-remove-btn" title="Savdoni o'chirish" style="display:none">
+                  <span class="material-icons">delete</span>
+                </button>
+              </div>
+
+              <!-- Cart Header -->
+              <div class="cart-header">
+                <span class="material-icons">shopping_cart</span>
+                <span class="cart-title">Savat</span>
+                <span class="cart-badge" id="cart-badge" style="display:none">0</span>
+                <button id="cart-clear-btn" class="cart-clear-btn" title="Savatni tozalash" style="display:none">
+                  <span class="material-icons">delete_sweep</span>
+                </button>
+              </div>
+
+              <!-- Cart Items -->
+              <div class="cart-items" id="cart-items">
+                <div class="cart-empty">
+                  <span class="material-icons">remove_shopping_cart</span>
+                  <span>Savat bo'sh</span>
+                </div>
+              </div>
+
+              <!-- Cart Footer -->
+              <div class="cart-footer" id="cart-footer" style="display:none">
+                <button class="btn btn-sale-pay" id="btn-pay">
+                  <span class="material-icons">credit_card</span>
+                  To'lash
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Payment Modal -->
+          <div class="sale-modal-overlay" id="payment-modal" style="display:none">
+            <div class="sale-modal">
+              <div class="sale-modal-header">
+                <h3>To'lov</h3>
+                <button class="sale-modal-close" id="payment-modal-close">
+                  <span class="material-icons">close</span>
+                </button>
+              </div>
+              <div class="sale-modal-body" id="payment-modal-body">
+                <!-- Filled dynamically -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tarix Tab -->
+        <div id="tab-tarix" class="tab-content">
+          <div class="history-container">
+            <!-- History Toolbar -->
+            <div class="history-toolbar">
+              <div class="history-search-wrap">
+                <span class="material-icons">search</span>
+                <input type="text" id="history-search" placeholder="Sotuv raqami bo'yicha qidirish..." autocomplete="off" />
+              </div>
+              <div class="history-filters">
+                <div class="filter-group">
+                  <span class="filter-label">Davr</span>
+                  <div class="custom-select" id="history-date-preset">
+                    <div class="cs-selected">
+                      <span class="material-icons" style="font-size:15px">date_range</span>
+                      <span class="cs-label">Bugun</span>
+                      <span class="material-icons cs-arrow">expand_more</span>
+                    </div>
+                    <div class="cs-dropdown">
+                      <div class="cs-option cs-active" data-value="today">Bugun</div>
+                      <div class="cs-option" data-value="yesterday">Kecha</div>
+                      <div class="cs-option" data-value="week">Shu hafta</div>
+                      <div class="cs-option" data-value="month">Shu oy</div>
+                      <div class="cs-option" data-value="custom">Boshqa davr</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="cd-custom-range" id="cd-custom-range" style="display:none">
+                  <div class="filter-group">
+                    <span class="filter-label">Dan</span>
+                    <div class="custom-date" id="history-date-start-wrap">
+                      <div class="cd-display">
+                        <span class="material-icons">calendar_today</span>
+                        <span class="cd-label" id="history-date-start-label">Bugun</span>
+                      </div>
+                      <div class="cd-calendar" id="history-date-start-cal"></div>
+                    </div>
+                  </div>
+                  <span class="history-date-sep">—</span>
+                  <div class="filter-group">
+                    <span class="filter-label">Gacha</span>
+                    <div class="custom-date" id="history-date-end-wrap">
+                      <div class="cd-display">
+                        <span class="material-icons">calendar_today</span>
+                        <span class="cd-label" id="history-date-end-label">Bugun</span>
+                      </div>
+                      <div class="cd-calendar" id="history-date-end-cal"></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="filter-group">
+                  <span class="filter-label">To'lov</span>
+                  <div class="custom-select" id="history-payment-filter">
+                    <div class="cs-selected">
+                      <span class="cs-label">Barchasi</span>
+                      <span class="material-icons cs-arrow">expand_more</span>
+                    </div>
+                    <div class="cs-dropdown">
+                      <div class="cs-option cs-active" data-value="">Barchasi</div>
+                      <div class="cs-option" data-value="cash">Naqd</div>
+                      <div class="cs-option" data-value="card">Karta</div>
+                      <div class="cs-option" data-value="credit">Nasiya</div>
+                      <div class="cs-option" data-value="mixed">Aralash</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="filter-group">
+                  <span class="filter-label">Holat</span>
+                  <div class="custom-select" id="history-status-filter">
+                    <div class="cs-selected">
+                      <span class="cs-label">Barchasi</span>
+                      <span class="material-icons cs-arrow">expand_more</span>
+                    </div>
+                    <div class="cs-dropdown">
+                      <div class="cs-option cs-active" data-value="">Barchasi</div>
+                      <div class="cs-option" data-value="completed">Tugallangan</div>
+                      <div class="cs-option" data-value="cancelled">Bekor qilingan</div>
+                      <div class="cs-option" data-value="pending">Kutilmoqda</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="filter-group">
+                  <span class="filter-label">Ofitsiant</span>
+                  <div class="custom-select" id="history-waiter-filter">
+                    <div class="cs-selected">
+                      <span class="material-icons" style="font-size:15px">person</span>
+                      <span class="cs-label">Barchasi</span>
+                      <span class="material-icons cs-arrow">expand_more</span>
+                    </div>
+                    <div class="cs-dropdown">
+                      <div class="cs-option cs-active" data-value="">Barchasi</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <!-- History Stats -->
+            <div class="history-stats" id="history-stats"></div>
+            <!-- History Body: List + Today Products side by side -->
+            <div class="history-body">
+              <!-- Left: History List -->
+              <div class="history-left">
+                <div class="history-list" id="history-list">
+                  <!-- Skeleton loader - replaced on data load -->
+                </div>
+                <div class="history-pagination" id="history-pagination"></div>
+              </div>
+              <!-- Right: Waiter Stats + Today Products -->
+              <div class="history-right">
+                <div class="today-products-section tp-hidden" id="waiter-stats-section">
+                  <div class="tp-header">
+                    <span class="material-icons">groups</span>
+                    <span>Ofitsiantlar bo'yicha savdo</span>
+                  </div>
+                  <div class="tp-body" id="waiter-stats-body"></div>
+                </div>
+                <div class="today-products-section tp-hidden" id="today-products-section">
+                  <div class="tp-header">
+                    <span class="material-icons">inventory_2</span>
+                    <span>Bugungi sotilgan mahsulotlar</span>
+                  </div>
+                  <div class="tp-body" id="tp-body"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sale Detail Modal -->
+          <div class="sale-modal-overlay" id="sale-detail-modal" style="display:none">
+            <div class="sale-modal sale-detail-modal">
+              <div class="sale-modal-header">
+                <h3 id="sale-detail-title">Sotuv tafsilotlari</h3>
+                <button class="sale-modal-close" id="sale-detail-close">
+                  <span class="material-icons">close</span>
+                </button>
+              </div>
+              <div class="sale-modal-body" id="sale-detail-body"></div>
+            </div>
+          </div>
+
+          <!-- Cancel Confirmation Modal -->
+          <div class="sale-modal-overlay" id="cancel-confirm-modal" style="display:none">
+            <div class="sale-modal cancel-confirm-modal">
+              <div class="sale-modal-header">
+                <h3>Sotuvni bekor qilish</h3>
+                <button class="sale-modal-close" id="cancel-confirm-close">
+                  <span class="material-icons">close</span>
+                </button>
+              </div>
+              <div class="sale-modal-body">
+                <div class="cc-warning">
+                  <span class="material-icons">warning</span>
+                  <p>Sotuvni bekor qilmoqchimisiz? Mahsulotlar omborga qaytariladi.</p>
+                </div>
+                <div class="cc-sale-info" id="cancel-sale-info"></div>
+                <div class="cc-reason">
+                  <label>Sabab (ixtiyoriy):</label>
+                  <input type="text" id="cancel-reason-input" placeholder="Bekor qilish sababi...">
+                </div>
+              </div>
+              <div class="sale-modal-footer">
+                <button class="btn btn-secondary" id="cancel-confirm-no">Yo'q</button>
+                <button class="btn btn-danger" id="cancel-confirm-yes">
+                  <span class="material-icons">delete</span>Bekor qilish
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sozlamalar Tab -->
+        <div id="tab-sozlamalar" class="tab-content">
+          <div class="settings-container">
+            <!-- Printer Settings -->
+            <div class="card">
+              <div class="card-header">
+                <h3><span class="material-icons">print</span> Printer Sozlamalari</h3>
+                <div id="printer-status" class="status status-disconnected">
+                  <span class="status-dot status-dot-disconnected"></span>
+                  <span>Ulanmagan</span>
+                </div>
+              </div>
+              <div class="card-content">
+                <div class="form-group">
+                  <label for="printer-ip">Printer IP manzili</label>
+                  <input
+                    type="text"
+                    id="printer-ip"
+                    placeholder="192.168.1.100"
+                  />
+                </div>
+                <div class="button-group">
+                  <button id="test-connection" class="btn btn-secondary">
+                    <span class="material-icons">network_check</span>
+                    Ulanishni tekshirish
+                  </button>
+                  <button id="save-printer-settings" class="btn btn-primary">
+                    <span class="material-icons">save</span>
+                    Saqlash
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Socket Settings -->
+            <div class="card">
+              <div class="card-header">
+                <h3><span class="material-icons">cloud</span> Server Sozlamalari</h3>
+                <div id="socket-status" class="status status-disconnected">
+                  <span class="status-dot status-dot-disconnected"></span>
+                  <span>Ulanmagan</span>
+                </div>
+              </div>
+              <div class="card-content">
+                <div class="form-group">
+                  <label for="socket-url">Server URL</label>
+                  <input
+                    type="text"
+                    id="socket-url"
+                    placeholder="https://hadya.up.railway.app"
+                  />
+                </div>
+                <div class="button-group">
+                  <button id="connect-socket" class="btn btn-secondary">
+                    <span class="material-icons">link</span>
+                    Ulanish
+                  </button>
+                  <button id="save-socket-settings" class="btn btn-primary">
+                    <span class="material-icons">save</span>
+                    Saqlash
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Test Print -->
+            <div class="card">
+              <div class="card-header">
+                <h3><span class="material-icons">receipt</span> Test chop etish</h3>
+              </div>
+              <div class="card-content">
+                <p class="text-muted">
+                  Printerga ulanishni tekshirish uchun test chek chop eting.
+                </p>
+                <button id="test-sale-check" class="btn btn-success btn-block">
+                  <span class="material-icons">print</span>
+                  Test chek chop etish
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Custom Confirm Dialog -->
+    <div id="custom-confirm" class="confirm-overlay" style="display: none">
+      <div class="confirm-dialog">
+        <h3 id="confirm-title">Tasdiqlash</h3>
+        <p id="confirm-message">Ishonchingiz komilmi?</p>
+        <div class="confirm-actions">
+          <button id="confirm-cancel" class="btn btn-secondary">Bekor</button>
+          <button id="confirm-ok" class="btn btn-primary">Ha</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Close Sale Modal (global) -->
+    <div class="sale-modal-overlay" id="close-sale-modal" style="display:none">
+      <div class="sale-modal">
+        <div class="sale-modal-header">
+          <h3>Buyurtmani yopish</h3>
+          <button class="sale-modal-close" id="close-sale-modal-close">
+            <span class="material-icons">close</span>
+          </button>
+        </div>
+        <div class="sale-modal-body" id="close-sale-modal-body">
+          <!-- Filled dynamically -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Neutralino.js -->
+    <script src="js/neutralino.js"></script>
+    <script src="js/sale.js"></script>
+    <script src="js/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,36 @@
+# Dependencies
+/node_modules
+/extensions/printer-backend/node_modules
+
+# Neutralinojs binaries and resources
+/bin
+neutralino.js
+
+# Neutralinojs builds and dist
+/dist
+/.tmp
+
+# Neutralinojs related files
+.storage
+*.log
+
+# Developer tools' files
+.lite_workspace.lua
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+extensions/printer-backend/settings.json
+extensions/printer-backend/settings.json
+extensions/printer-backend/settings.json

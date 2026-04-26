@@ -1,0 +1,25 @@
+{
+  "name": "hadya-printer",
+  "version": "1.0.0",
+  "description": "HADYA KAFE - Printer boshqaruvi ilovasi",
+  "author": "Uflex Team",
+  "license": "ISC",
+  "scripts": {
+    "dev": "concurrently \"npm run backend:dev\" \"npm run neu:dev\"",
+    "neu:dev": "neu run",
+    "backend:dev": "cd extensions/printer-backend && node main.js",
+    "build": "npm run build:backend && npm run build:neu",
+    "build:backend": "cd extensions/printer-backend && npm install --omit=dev && npm prune --omit=dev",
+    "build:neu": "neu build",
+    "clean": "rm -rf dist",
+    "setup": "npm install && cd extensions/printer-backend && npm install && cd ../.. && neu update",
+    "start": "npm run backend:start & neu run",
+    "backend:start": "cd extensions/printer-backend && node main.js",
+    "package": "npm run build && node scripts/create-installer.js",
+    "package:portable": "npm run build && node scripts/create-portable.js"
+  },
+  "devDependencies": {
+    "@neutralinojs/neu": "^11.7.0",
+    "concurrently": "^8.2.2"
+  }
+}

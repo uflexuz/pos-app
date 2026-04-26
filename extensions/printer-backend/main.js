@@ -1,0 +1,279 @@
+const express = require("express");
+const cors = require("cors");
+const http = require("http");
+const WebSocket = require("ws");
+const printer = require("./printer");
+const settings = require("./settings");
+const socketManager = require("./socketManager");
+
+const app = express();
+const PORT = 45123; // Local port for communication with Neutralino
+
+app.use(cors());
+app.use(express.json());
+
+// WebSocket server for real-time communication with UI
+const server = http.createServer(app);
+const wss = new WebSocket.Server({ server, path: "/ws" });
+
+let uiConnection = null;
+let currentPrinterStatus = "disconnected";
+let currentSocketStatus = "disconnected";
+
+wss.on("connection", (ws) => {
+  console.log("UI connected via WebSocket");
+  uiConnection = ws;
+
+  // Send actual current status (not hardcoded disconnected)
+  sendToUI({
+    type: "printer-status",
+    data: { status: currentPrinterStatus }
+  });
+  sendToUI({
+    type: "socket-status",
+    data: { status: currentSocketStatus }
+  });
+
+  ws.on("message", (message) => {
+    try {
+      const data = JSON.parse(message);
+      handleUIMessage(data);
+    } catch (error) {
+      console.error("Error parsing WebSocket message:", error);
+    }
+  });
+
+  ws.on("close", () => {
+    console.log("UI disconnected");
+    uiConnection = null;
+  });
+});
+
+function sendToUI(data) {
+  if (uiConnection && uiConnection.readyState === WebSocket.OPEN) {
+    uiConnection.send(JSON.stringify(data));
+  }
+}
+
+// --- Exponential backoff helper ---
+// attempt 0→1s, 1→2s, 2→4s, 3→8s, 4→16s, 5+→30s + ±20% jitter
+function backoffDelay(attempt, base = 1000, cap = 30000) {
+  const exp = Math.min(base * Math.pow(2, attempt), cap);
+  return Math.round(exp * (0.8 + Math.random() * 0.4)); // ±20% jitter
+}
+
+// --- Printer retry loop ---
+let _printerRetryTimer = null;
+let _printerRetryAttempt = 0;
+
+function startPrinterRetry() {
+  if (_printerRetryTimer) return;
+
+  const ip = settings.getSettings().printerIp;
+  if (!ip) return;
+
+  const delay = backoffDelay(_printerRetryAttempt);
+
+  _printerRetryTimer = setTimeout(async function attempt() {
+    _printerRetryTimer = null;
+    if (currentPrinterStatus === "connected") return;
+
+    const currentIp = settings.getSettings().printerIp;
+    if (!currentIp) return;
+
+    try {
+      await printer.testConnection(currentIp);
+      _printerRetryAttempt = 0;
+      setPrinterStatus("connected");
+    } catch {
+      _printerRetryAttempt++;
+      const nextDelay = backoffDelay(_printerRetryAttempt);
+      console.log(`Printer retry #${_printerRetryAttempt}, next in ${nextDelay}ms`);
+      _printerRetryTimer = setTimeout(attempt, nextDelay);
+    }
+  }, delay);
+}
+
+function stopPrinterRetry() {
+  clearTimeout(_printerRetryTimer);
+  _printerRetryTimer = null;
+  _printerRetryAttempt = 0;
+}
+
+function setPrinterStatus(status, details) {
+  if (currentPrinterStatus === status) return; // no-op if unchanged
+  currentPrinterStatus = status;
+  sendToUI({ type: "printer-status", data: { status, details } });
+  if (status === "connected") {
+    stopPrinterRetry();
+  } else {
+    startPrinterRetry();
+  }
+}
+
+function setSocketStatus(status, details) {
+  if (currentSocketStatus === status) return; // no-op if unchanged
+  currentSocketStatus = status;
+  sendToUI({ type: "socket-status", data: { status, details } });
+}
+
+async function handleUIMessage(message) {
+  const { type, payload } = message;
+  
+  switch (type) {
+    case "get-settings":
+      sendToUI({ type: "settings", data: settings.getSettings() });
+      break;
+
+    case "save-settings":
+      const saveResult = settings.saveSettings(payload);
+      sendToUI({ 
+        type: "save-settings-result", 
+        data: { success: saveResult } 
+      });
+      break;
+
+    case "test-connection":
+      try {
+        await printer.testConnection(payload.ip);
+        sendToUI({ type: "test-connection-result", data: { success: true } });
+        setPrinterStatus("connected");
+      } catch (error) {
+        sendToUI({ type: "test-connection-result", data: { success: false, error: error.message } });
+        setPrinterStatus("error", error.message);
+      }
+      break;
+
+    case "connect-printer":
+      try {
+        const currentSettings = settings.getSettings();
+        settings.saveSettings({ ...currentSettings, printerIp: payload.ip });
+        await printer.testConnection(payload.ip);
+        sendToUI({ type: "connect-printer-result", data: { success: true } });
+        setPrinterStatus("connected");
+      } catch (error) {
+        sendToUI({ type: "connect-printer-result", data: { success: false, error: error.message } });
+        setPrinterStatus("error", error.message);
+      }
+      break;
+
+    case "connect-socket":
+      try {
+        const currentSettings = settings.getSettings();
+        settings.saveSettings({ ...currentSettings, socketUrl: payload.url });
+        socketManager.connect(payload.url, (status, details) => {
+          setSocketStatus(status, details);
+        });
+        sendToUI({ 
+          type: "connect-socket-result", 
+          data: { success: true } 
+        });
+      } catch (error) {
+        sendToUI({ 
+          type: "connect-socket-result", 
+          data: { success: false, error: error.message } 
+        });
+      }
+      break;
+
+    case "print-sale-check":
+      try {
+        await printer.printSaleCheck(payload);
+        sendToUI({ 
+          type: "print-sale-check-result", 
+          data: { success: true } 
+        });
+      } catch (error) {
+        sendToUI({ 
+          type: "print-sale-check-result", 
+          data: { success: false, error: error.message } 
+        });
+      }
+      break;
+
+    case "set-branch":
+      socketManager.setBranch(payload);
+      break;
+
+    default:
+      console.log("Unknown message type:", type);
+  }
+}
+
+// REST API endpoints (alternative to WebSocket)
+app.get("/api/health", (req, res) => {
+  res.json({ status: "ok", timestamp: Date.now() });
+});
+
+app.get("/api/settings", (req, res) => {
+  res.json(settings.getSettings());
+});
+
+app.post("/api/settings", (req, res) => {
+  const result = settings.saveSettings(req.body);
+  res.json({ success: result });
+});
+
+app.post("/api/printer/test", async (req, res) => {
+  try {
+    const { ip } = req.body;
+    await printer.testConnection(ip);
+    res.json({ success: true });
+  } catch (error) {
+    res.json({ success: false, error: error.message });
+  }
+});
+
+app.post("/api/printer/print-sale", async (req, res) => {
+  try {
+    await printer.printSaleCheck(req.body);
+    res.json({ success: true });
+  } catch (error) {
+    res.json({ success: false, error: error.message });
+  }
+});
+
+// Start server
+server.listen(PORT, "127.0.0.1", () => {
+  console.log(`Hadya Printer Backend running on http://127.0.0.1:${PORT}`);
+  
+  // Auto-initialize
+  setTimeout(() => {
+    const savedSettings = settings.getSettings();
+    
+    // Auto-connect to printer (retry loop handles reconnection)
+    if (savedSettings.printerIp) {
+      setPrinterStatus("connecting");
+      printer.testConnection(savedSettings.printerIp)
+        .then(() => setPrinterStatus("connected"))
+        .catch(() => setPrinterStatus("disconnected")); // retry loop starts automatically
+    }
+
+    // Auto-connect to socket
+    if (savedSettings.socketUrl) {
+      socketManager.connect(savedSettings.socketUrl, (status, details) => {
+        setSocketStatus(status, details);
+      });
+    }
+
+    // Yangi sotuv xabari UI ga yuborish
+    socketManager.setNewSaleCallback((saleData) => {
+      sendToUI({ type: "new-sale-notification", data: saleData });
+    });
+  }, 2000);
+});
+
+// Handle process termination
+process.on("SIGTERM", () => {
+  console.log("Shutting down...");
+  socketManager.disconnect();
+  server.close();
+  process.exit(0);
+});
+
+process.on("SIGINT", () => {
+  console.log("Shutting down...");
+  socketManager.disconnect();
+  server.close();
+  process.exit(0);
+});
