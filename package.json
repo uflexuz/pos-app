@@ -1,7 +1,7 @@
 {
-  "name": "hadya-printer",
+  "name": "uflex-pos-printer",
   "version": "1.0.0",
-  "description": "HADYA KAFE - Printer boshqaruvi ilovasi",
+  "description": "UFLEX POS - Printer boshqaruvi ilovasi",
   "author": "Uflex Team",
   "license": "ISC",
   "scripts": {

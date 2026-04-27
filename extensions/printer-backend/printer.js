@@ -115,24 +115,24 @@ async function printLogo(printer) {
         } catch (printError) {
           console.error("Error printing image:", printError.message);
           printer.align("ct").style("b");
-          printer.text("HADYA CAFE");
+          printer.text("UFLEX POS");
         }
       } catch (imageError) {
         console.error("Error processing image:", imageError.message);
         printer.align("ct").style("b");
-        printer.text("HADYA CAFE");
+        printer.text("UFLEX POS");
         printer.text("");
       }
     } else {
       console.log("Logo file not found at:", logoPath);
       printer.align("ct").style("b");
-      printer.text("HADYA CAFE");
+      printer.text("UFLEX POS");
       printer.text("");
     }
   } catch (error) {
     console.error("Error loading logo:", error);
     printer.align("ct").style("b");
-    printer.text("HADYA CAFE");
+    printer.text("UFLEX POS");
     printer.text("");
   }
 }
@@ -203,7 +203,7 @@ function printSaleCheck(data) {
       const printer = new escpos.Printer(device);
 
       const saleNumber = data.saleNumber || "N/A";
-      const branchName = data.branch?.name || "HADYA CAFE";
+      const branchName = data.branch?.name || "UFLEX POS";
       const createdDate = data.createdAt
         ? moment(data.createdAt).format("DD-MM-YYYY HH:mm:ss")
         : moment().format("DD-MM-YYYY HH:mm:ss");
@@ -300,9 +300,6 @@ function printSaleCheck(data) {
         case "card":
           paymentTypeText = "Plastik karta";
           break;
-        case "credit":
-          paymentTypeText = "Nasiya";
-          break;
         case "mixed":
           paymentTypeText = "Aralash to'lov";
           break;
@@ -327,60 +324,20 @@ function printSaleCheck(data) {
           );
           printer.text(cardLine);
         }
-        if (paymentDetails.credit > 0) {
-          const creditLine = formatLineSpaceBetween(
-            "Nasiya:",
-            `${formatNumber(paymentDetails.credit)} so'm`,
-          );
-          printer.text(creditLine);
-        }
       }
 
       printer.drawLine();
       printer.align("ct");
 
-      // QR code - Telegram chat link (raw ESC/POS commands)
-      try {
-        const qrData = "https://t.me/hadya_cafe_chat";
-        const qrLen = qrData.length + 3;
-        printer.raw(
-          Buffer.from([0x1d, 0x28, 0x6b, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]),
-        ); // QR model 2
-        printer.raw(
-          Buffer.from([0x1d, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x43, 0x06]),
-        ); // QR size 6
-        printer.raw(
-          Buffer.from([0x1d, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x45, 0x30]),
-        ); // Error correction L
-        const storeHeader = Buffer.from([
-          0x1d,
-          0x28,
-          0x6b,
-          qrLen & 0xff,
-          (qrLen >> 8) & 0xff,
-          0x31,
-          0x50,
-          0x30,
-        ]);
-        const storeData = Buffer.from(qrData, "ascii");
-        printer.raw(Buffer.concat([storeHeader, storeData])); // Store QR data
-        printer.raw(
-          Buffer.from([0x1d, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x51, 0x30]),
-        ); // Print QR
-      } catch (qrErr) {
-        console.error("QR code print error:", qrErr.message);
-        printer.text("t.me/hadya_cafe_chat");
-      }
       printer.drawLine();
       printer.align("ct");
-      printer.text("Hadya Kafe - Shirinliklar va Tortlar");
-      printer.text("Buyurtma: To'y va Tadbirlar");
+      printer.text("UFLEX POS");
+      printer.text("Savdo va xizmat ko'rsatish");
       printer.text("RMK: +998 94 079 0101");
       printer.text("Qizil ko'prik: +998 88 517 33 33");
       printer.raw(Buffer.from([0x1b, 0x21, 0x01]));
       printer.text("");
-      printer.text("UFLEX. Telegram: @u_flex");
-      printer.text("IT - xizmatlar va dasturiy ta'minot\n\n");
+      printer.text("IT xizmatlar va dasturiy ta'minot\n\n");
       printer.raw(Buffer.from([0x1b, 0x21, 0x00]));
 
       // Звуковой сигнал

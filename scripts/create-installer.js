@@ -1,5 +1,5 @@
 /**
- * Hadya Printer - Installer Creator Script
+ * UFLEX POS Printer - Installer Creator Script
  * Bu script Neutralino app va Node.js backend'ni bitta installerga o'raydi
  */
 
@@ -8,10 +8,10 @@ const path = require('path');
 const { execSync } = require('child_process');
 
 const DIST_DIR = path.join(__dirname, '..', 'dist');
-const BUILD_DIR = path.join(DIST_DIR, 'hadya-printer');
+const BUILD_DIR = path.join(DIST_DIR, 'uflex-pos-printer');
 const INSTALLER_DIR = path.join(DIST_DIR, 'installer');
 
-console.log('=== Hadya Printer Installer Creator ===\n');
+console.log('=== UFLEX POS Printer Installer Creator ===\n');
 
 function ensureDir(dir) {
   if (!fs.existsSync(dir)) {
@@ -114,7 +114,7 @@ REM Change to script directory
 cd /d "%~dp0"
 
 echo ============================================
-echo   HADYA KAFE - Printer App
+echo   UFLEX POS - Printer App
 echo ============================================
 echo.
 
@@ -166,7 +166,7 @@ if exist "backend.log" (
 )
 
 REM Check if Neutralino app exists
-if not exist "app\\hadya-printer-win_x64.exe" (
+if not exist "app\\uflex-pos-printer-win_x64.exe" (
     echo [ERROR] Ilova topilmadi!
     echo.
     type backend.log 2>nul
@@ -177,7 +177,7 @@ if not exist "app\\hadya-printer-win_x64.exe" (
 REM Start Neutralino app
 echo [INFO] Ilova ishga tushirilmoqda...
 echo.
-start "" "app\\hadya-printer-win_x64.exe"
+start "" "app\\uflex-pos-printer-win_x64.exe"
 
 echo [OK] Ilova ishga tushdi!
 echo.
@@ -189,7 +189,7 @@ timeout /t 3 /nobreak > nul
 exit /b 0
 `;
 
-    fs.writeFileSync(path.join(INSTALLER_DIR, 'Hadya Printer.bat'), launcherBat);
+    fs.writeFileSync(path.join(INSTALLER_DIR, 'UFLEX POS Printer.bat'), launcherBat);
 
     const debugBat = `@echo off
 REM Debug versiya - xatolarni ko'rish uchun
@@ -197,7 +197,7 @@ REM Debug versiya - xatolarni ko'rish uchun
 cd /d "%~dp0"
 
 echo ============================================
-echo   HADYA KAFE - Printer App (DEBUG)
+echo   UFLEX POS - Printer App (DEBUG)
 echo ============================================
 echo.
 
@@ -225,12 +225,12 @@ node main.js
     console.log('   [OK] Launcher yaratildi\n');
 
     const infoFile = `
-HADYA KAFE - Printer boshqaruvi
+UFLEX POS - Printer boshqaruvi
 ================================
 
 O'rnatish:
 1. Bu papkani istalgan joyga ko'chiring
-2. "Hadya Printer.bat" ni ishga tushiring
+2. "UFLEX POS Printer.bat" ni ishga tushiring
 
 Talablar:
 - Node.js o'rnatilgan bo'lishi kerak (nodejs.org dan yuklab oling)
@@ -242,7 +242,7 @@ Agar Node.js o'rnatilmagan bo'lsa:
 3. O'rnating va kompyuterni qayta yurgizing
 
 Muammolar bo'lsa:
-Telegram: @u_flex
+Support: UFLEX
 `;
 
     fs.writeFileSync(path.join(INSTALLER_DIR, 'README.txt'), infoFile, 'utf8');
@@ -277,3 +277,4 @@ Telegram: @u_flex
 }
 
 main();
+

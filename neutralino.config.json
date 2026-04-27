@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/neutralinojs/neutralinojs/main/schemas/neutralino.config.schema.json",
-  "applicationId": "com.hadya.printer",
+  "applicationId": "com.uflex.pos.printer",
   "version": "1.0.0",
   "defaultMode": "chrome",
   "port": 0,
@@ -29,7 +29,7 @@
   },
   "modes": {
     "window": {
-      "title": "HADYA KAFE - Printer boshqaruvi",
+      "title": "UFLEX POS - Printer boshqaruvi",
       "width": 900,
       "height": 700,
       "minWidth": 768,
@@ -50,11 +50,11 @@
     "chrome": {
       "width": 900,
       "height": 700,
-      "args": "--start-maximized --window-position=0,0 --disable-features=TranslateUI --app-name=HadyaPrinter"
+      "args": "--start-maximized --window-position=0,0 --disable-features=TranslateUI --app-name=UFLEXPOSPrinter"
     }
   },
   "cli": {
-    "binaryName": "hadya-printer",
+    "binaryName": "uflex-pos-printer",
     "resourcesPath": "/resources/",
     "extensionsPath": "/extensions/",
     "clientLibrary": "/resources/js/neutralino.js",

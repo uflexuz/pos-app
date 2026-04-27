@@ -16,7 +16,7 @@ const NODE_URL = `https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}
 
 const ROOT_DIR = path.join(__dirname, '..');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
-const PORTABLE_DIR = path.join(DIST_DIR, 'hadya-printer-portable');
+const PORTABLE_DIR = path.join(DIST_DIR, 'uflex-pos-printer-portable');
 const NODE_DIR = path.join(PORTABLE_DIR, 'node');
 const TEMP_DIR = path.join(DIST_DIR, 'temp');
 
@@ -82,7 +82,7 @@ function copyDirSync(src, dest, skipDirs = []) {
 
 async function main() {
     console.log('==========================================');
-    console.log('  Hadya Printer - Portativ Paket Yaratish');
+    console.log('  UFLEX POS Printer - Portativ Paket Yaratish');
     console.log('  (Node.js + Chrome/Edge rejim)');
     console.log('==========================================\n');
 
@@ -182,7 +182,7 @@ if not exist "backend\\main.js" (
 )
 
 REM Kill any previous instances
-taskkill /F /IM hadya-printer-win_x64.exe >nul 2>&1
+taskkill /F /IM uflex-pos-printer-win_x64.exe >nul 2>&1
 for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":45123" ^| findstr "LISTENING" 2^>nul') do (
     taskkill /F /PID %%a >nul 2>&1
 )
@@ -213,7 +213,7 @@ goto wait_backend
 
 :start_app
 REM Start app
-if not exist "app\\hadya-printer-win_x64.exe" (
+if not exist "app\\uflex-pos-printer-win_x64.exe" (
     echo [ERROR] Ilova topilmadi!
     echo [INFO] Ilovani ZIP ichidan emas, chiqarilgan papkadan ishga tushiring.
     type backend.log 2>nul
@@ -222,7 +222,7 @@ if not exist "app\\hadya-printer-win_x64.exe" (
 )
 
 echo [INFO] Ilova ishga tushirilmoqda...
-start /HIGH "" "app\\hadya-printer-win_x64.exe"
+start /HIGH "" "app\\uflex-pos-printer-win_x64.exe"
 
 echo.
 echo [OK] Ilova ishga tushdi!
@@ -231,26 +231,26 @@ timeout /t 2 /nobreak > nul
 exit /b 0
 `;
 
-    fs.writeFileSync(path.join(PORTABLE_DIR, 'Hadya Printer.bat'), launcherBat);
+    fs.writeFileSync(path.join(PORTABLE_DIR, 'UFLEX POS Printer.bat'), launcherBat);
 
     // VBS launcher — CMD oynasiz yashirin ishga tushirish
     const launcherVbs = `Set fso = CreateObject("Scripting.FileSystemObject")
 Set WshShell = CreateObject("WScript.Shell")
 
 baseDir = fso.GetParentFolderName(WScript.ScriptFullName)
-batPath = fso.BuildPath(baseDir, "Hadya Printer.bat")
-appPath = fso.BuildPath(baseDir, "app\\hadya-printer-win_x64.exe")
+batPath = fso.BuildPath(baseDir, "UFLEX POS Printer.bat")
+appPath = fso.BuildPath(baseDir, "app\\uflex-pos-printer-win_x64.exe")
 nodePath = fso.BuildPath(baseDir, "node\\node.exe")
 
 If Not fso.FileExists(batPath) Or Not fso.FileExists(appPath) Or Not fso.FileExists(nodePath) Then
-    MsgBox "Ilovani ZIP ichidan ishga tushirmang." & vbCrLf & vbCrLf & "Avval ZIP faylni to'liq Extract All qiling, keyin qayta oching.", vbExclamation, "Hadya Printer"
+    MsgBox "Ilovani ZIP ichidan ishga tushirmang." & vbCrLf & vbCrLf & "Avval ZIP faylni to'liq Extract All qiling, keyin qayta oching.", vbExclamation, "UFLEX POS Printer"
     WScript.Quit 1
 End If
 
 WshShell.CurrentDirectory = baseDir
 WshShell.Run """" & batPath & """", 0, False
 `;
-    fs.writeFileSync(path.join(PORTABLE_DIR, 'Hadya Printer.vbs'), launcherVbs);
+    fs.writeFileSync(path.join(PORTABLE_DIR, 'UFLEX POS Printer.vbs'), launcherVbs);
 
     // Debug launcher
     const debugBat = `@echo off
@@ -258,7 +258,7 @@ chcp 65001 > nul
 cd /d "%~dp0"
 
 echo ============================================
-echo   HADYA PRINTER - DEBUG MODE
+echo   UFLEX POS PRINTER - DEBUG MODE
 echo ============================================
 echo.
 
@@ -287,9 +287,9 @@ cd backend
 
     // Stop script
     const stopBat = `@echo off
-echo Hadya Printer to'xtatilmoqda...
+echo UFLEX POS Printer to'xtatilmoqda...
 taskkill /F /IM node.exe 2>nul
-taskkill /F /IM hadya-printer-win_x64.exe 2>nul
+taskkill /F /IM uflex-pos-printer-win_x64.exe 2>nul
 echo Tayyor!
 timeout /t 2
 `;
@@ -300,15 +300,15 @@ timeout /t 2
     const autoStartBat = `@echo off
 chcp 65001 > nul
 echo ============================================
-echo   HADYA PRINTER - Avto-Start O'rnatish
+echo   UFLEX POS PRINTER - Avto-Start O'rnatish
 echo   (Yuqori prioritet bilan)
 echo ============================================
 echo.
 
-set "APP_NAME=HadyaPrinter"
-set "APP_PATH=%~dp0Hadya Printer.bat"
+set "APP_NAME=UFLEXPOSPrinter"
+set "APP_PATH=%~dp0UFLEX POS Printer.bat"
 
-echo Windows ishga tushganda Hadya Printer birinchi bo'lib ochiladi.
+echo Windows ishga tushganda UFLEX POS Printer birinchi bo'lib ochiladi.
 echo.
 
 REM Registry ga qo'shish
@@ -329,11 +329,11 @@ pause
     const removeAutoStartBat = `@echo off
 chcp 65001 > nul
 echo ============================================
-echo   HADYA PRINTER - Avto-Start O'chirish
+echo   UFLEX POS PRINTER - Avto-Start O'chirish
 echo ============================================
 echo.
 
-set "APP_NAME=HadyaPrinter"
+set "APP_NAME=UFLEXPOSPrinter"
 
 REM Registry dan o'chirish
 reg delete "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" /v "%APP_NAME%" /f 2>nul && (
@@ -344,8 +344,8 @@ reg delete "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" /v "%APP_NA
 
 REM Startup papkasidan ham o'chirish
 set "STARTUP_FOLDER=%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"
-if exist "%STARTUP_FOLDER%\\Hadya Printer.lnk" (
-    del "%STARTUP_FOLDER%\\Hadya Printer.lnk"
+if exist "%STARTUP_FOLDER%\\UFLEX POS Printer.lnk" (
+    del "%STARTUP_FOLDER%\\UFLEX POS Printer.lnk"
 )
 
 echo.
@@ -355,7 +355,7 @@ pause
     fs.writeFileSync(path.join(PORTABLE_DIR, 'Avto-Start Ochirish.bat'), removeAutoStartBat);
 
     // README
-    const readme = `HADYA PRINTER - PORTABLE VERSIYA
+    const readme = `UFLEX POS PRINTER - PORTABLE VERSIYA
 =================================
 
 Bu versiya hech narsa o'rnatmasdan ishlaydi.
@@ -364,7 +364,7 @@ Faqat Chrome yoki Edge brauzer bo'lishi kerak.
 ISHLATISH:
 ----------
 1. ZIP faylni avval to'liq Extract All qiling
-2. "Hadya Printer.bat" ni ikki marta bosing
+2. "UFLEX POS Printer.bat" ni ikki marta bosing
 3. Ilova Chrome/Edge orqali app rejimda ochiladi
 
 AVTO-START:
@@ -375,7 +375,7 @@ Kompyuter yoqilganda ilova avtomatik ochilishi uchun:
 
 FAYLLAR:
 --------
-- Hadya Printer.bat - Asosiy ishga tushiruvchi
+- UFLEX POS Printer.bat - Asosiy ishga tushiruvchi
 - Avto-Start Ornatish.bat - Avto-start yoqish
 - Avto-Start Ochirish.bat - Avto-start o'chirish
 - Debug.bat - Xatolarni ko'rish uchun
@@ -433,3 +433,4 @@ Node.js: v${NODE_VERSION}
 }
 
 main().catch(console.error);
+

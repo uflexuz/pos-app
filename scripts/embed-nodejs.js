@@ -99,7 +99,7 @@ async function main() {
     
     // Update launcher
     console.log('3. Launcher yangilanmoqda...');
-    const launcherPath = path.join(DOWNLOAD_DIR, 'Hadya Printer.bat');
+    const launcherPath = path.join(DOWNLOAD_DIR, 'UFLEX POS Printer.bat');
     const newLauncher = `@echo off
 cd /d "%~dp0"
 
@@ -113,7 +113,7 @@ REM Wait for backend to start
 timeout /t 2 /nobreak > nul
 
 REM Start Neutralino app
-start "" app\\hadya-printer-win_x64.exe
+start "" app\\uflex-pos-printer-win_x64.exe
 
 exit
 `;
@@ -151,3 +151,4 @@ exit
 }
 
 main();
+

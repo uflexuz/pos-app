@@ -1,5 +1,5 @@
-// Hadya Printer - Sotuv Moduli (Mahalliy POS Interfeysi)
-// hadya-sale mantiqini webviewsiz takrorlaydi
+// UFLEX POS Printer - Sotuv Moduli (Mahalliy POS Interfeysi)
+// POS sotuv mantiqini webviewsiz takrorlaydi
 
 const SaleModule = (() => {
   // ---- Holat ----
@@ -8,14 +8,13 @@ const SaleModule = (() => {
   let searchQuery = "";
   let selectedCategory = "all";
   let backendCategories = [];
-  let tables = [];
   let loading = false;
 
   // Ko'p savat
   let carts = [createEmptyCart(0)];
   let activeCartIndex = 0;
 
-  // Aktiv buyurtmalar (pending)
+  // POS rejimida aktiv buyurtma oqimi ishlatilmaydi.
   let pendingOrdersList = [];
 
   // Sozlama
@@ -49,9 +48,7 @@ const SaleModule = (() => {
       serviceChargeEnabled: false,
       discount: false,
       notes: "",
-      selectedTable: null,
-      isTakeaway: false,
-      paymentDetails: { cash: 0, card: 0, credit: 0 },
+      paymentDetails: { cash: 0, card: 0 },
       linkedOrderId: null, // Mavjud buyurtmaga bog'langan
     };
   }
@@ -121,7 +118,7 @@ const SaleModule = (() => {
     // return 'http://localhost:8080'; // Mahalliy server uchun
     const url =
       (typeof currentSettings !== "undefined" && currentSettings.socketUrl) ||
-      "https://hadya.up.railway.app";
+      "https://pos-system-uflex.up.railway.app";
     return url.replace(/\/+$/, "");
   }
 
@@ -293,19 +290,6 @@ const SaleModule = (() => {
     return Array.from(map.values());
   }
 
-  async function fetchTables() {
-    try {
-      const res = await fetch(`${getServerUrl()}/api/tables?limit=1000`, {
-        headers: getApiHeaders(),
-      });
-      const data = await res.json();
-      tables = data.tables || [];
-    } catch (err) {
-      console.error("Stollarni yuklashda xato:", err);
-      tables = [];
-    }
-  }
-
   async function createSale(saleData) {
     try {
       const res = await fetch(`${getServerUrl()}/api/sales`, {
@@ -351,15 +335,6 @@ const SaleModule = (() => {
   // ---- Savat mantiqi ----
   async function addToCart(product) {
     const cart = getActiveCart();
-
-    // Agar stol/soboy tanlanmagan bo'lsa, avval tanlash
-    if (tables.length > 0 && !cart.selectedTable && !cart.isTakeaway) {
-      const selection = await showTableSelectModal();
-      if (!selection) return false;
-      cart.isTakeaway = selection.isTakeaway;
-      cart.selectedTable = selection.selectedTable;
-      renderCartTabs();
-    }
     const exists = cart.items.find((i) => i.id === product.id);
 
     if (!product.isUnlimited) {
@@ -565,82 +540,6 @@ const SaleModule = (() => {
 
   }
 
-  function getCartTableLabel(cart) {
-    if (cart.isTakeaway) return "Soboy";
-    if (cart.selectedTable) {
-      const t = tables.find((x) => x._id === cart.selectedTable);
-      return t ? `Stol ${t.tableNumber}` : "";
-    }
-    return "";
-  }
-
-  // ---- Stol tanlash modali ----
-  let _tableSelectResolve = null;
-
-  function showTableSelectModal() {
-    return new Promise((resolve) => {
-      _tableSelectResolve = resolve;
-      const modal = document.getElementById("table-select-modal");
-      const body = document.getElementById("table-select-body");
-      if (!modal || !body) { resolve(null); return; }
-
-      // Stollar yo'q bo'lsa to'g'ridan-to'g'ri soboy
-      if (tables.length === 0) {
-        resolve({ isTakeaway: true, selectedTable: null });
-        return;
-      }
-
-      const tableItems = tables.map((t) => {
-        const isOccupied = t.status === "occupied";
-        return `<button class="table-select-btn ${isOccupied ? "ts-occupied" : "ts-available"}"
-          data-table-id="${t._id}" ${isOccupied ? "disabled" : ""}>
-          <span class="material-icons">${isOccupied ? "no_meeting_room" : "meeting_room"}</span>
-          ${t.tableNumber}
-        </button>`;
-      }).join("");
-
-      body.innerHTML = `
-        <div class="table-select-section">
-          <button class="table-select-takeaway" id="ts-takeaway-btn">
-            <span class="material-icons">shopping_bag</span>
-            Soboy (olib ketish)
-          </button>
-        </div>
-        <div class="table-select-section">
-          <div class="table-select-label">Stollar</div>
-          <div class="table-select-grid">${tableItems}</div>
-        </div>`;
-
-      modal.style.display = "flex";
-
-      // Soboy
-      document.getElementById("ts-takeaway-btn").addEventListener("click", () => {
-        closeTableSelectModal();
-        resolve({ isTakeaway: true, selectedTable: null });
-      });
-
-      // Stol tanlash
-      body.querySelectorAll(".table-select-btn[data-table-id]:not([disabled])").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          closeTableSelectModal();
-          resolve({ isTakeaway: false, selectedTable: btn.dataset.tableId });
-        });
-      });
-
-      // Yopish
-      document.getElementById("table-select-close").onclick = () => {
-        closeTableSelectModal();
-        resolve(null);
-      };
-    });
-  }
-
-  function closeTableSelectModal() {
-    const modal = document.getElementById("table-select-modal");
-    if (modal) modal.style.display = "none";
-    _tableSelectResolve = null;
-  }
-
   // ---- Ko'rsatish: Savat dropdown ----
   function renderCartTabs() {
     const trigger = document.getElementById("cart-tab-list");
@@ -658,8 +557,7 @@ const SaleModule = (() => {
         const num = order ? order.saleNumber : "";
         label.textContent = `#${num} (tahrirlash)`;
       } else {
-        const tableInfo = getCartTableLabel(cart);
-        label.textContent = `Savdo ${activeCartIndex + 1}${tableInfo ? ` (${tableInfo})` : ""}`;
+        label.textContent = `Savdo ${activeCartIndex + 1}`;
       }
     }
 
@@ -668,28 +566,11 @@ const SaleModule = (() => {
       .map((c, i) => {
         const info = c.linkedOrderId
           ? (() => { const o = pendingOrdersList.find(x => x._id === c.linkedOrderId); return o ? `#${o.saleNumber}` : ""; })()
-          : getCartTableLabel(c);
-        const lbl = c.linkedOrderId ? `${info} (tahrirlash)` : `Savdo ${i + 1}${info ? ` (${info})` : ""}`;
+          : "";
+        const lbl = c.linkedOrderId ? `${info} (tahrirlash)` : `Savdo ${i + 1}`;
         return `<div class="cart-dropdown-item${i === activeCartIndex ? " active" : ""}" data-cart="${i}">${lbl}</div>`;
       })
       .join("");
-
-    // Aktiv buyurtmalar bo'limi (pending + cooked)
-    const activeOrders = pendingOrdersList.filter(o => o.status === "pending" || o.status === "cooked");
-    if (activeOrders.length > 0) {
-      // Allaqachon ochilgan orderlarni filtrlash
-      const openedIds = carts.filter(c => c.linkedOrderId).map(c => c.linkedOrderId);
-      const available = activeOrders.filter(o => !openedIds.includes(o._id));
-      if (available.length > 0) {
-        menuHtml += `<div style="border-top:1px solid var(--border);margin:4px 0;padding:4px 10px 2px;font-size:11px;color:var(--text-secondary);font-weight:600;">Aktiv buyurtmalar</div>`;
-        menuHtml += available.map(o => {
-          const tbl = o.isTakeaway ? "Soboy" : (o.tableNumber?.tableNumber ? `Stol ${o.tableNumber.tableNumber}` : "");
-          const statusIcon = o.status === "cooked" ? "check_circle" : "schedule";
-          const statusColor = o.status === "cooked" ? "var(--success)" : "var(--warning, #F39C12)";
-          return `<div class="cart-dropdown-item" data-order-id="${o._id}" style="color:var(--primary);"><span class="material-icons" style="font-size:14px;vertical-align:middle;margin-right:4px;color:${statusColor};">${statusIcon}</span>#${o.saleNumber}${tbl ? ` — ${tbl}` : ""}</div>`;
-        }).join("");
-      }
-    }
 
     menu.innerHTML = menuHtml;
 
@@ -747,8 +628,6 @@ const SaleModule = (() => {
 
     const newCart = createEmptyCart(carts.length);
     newCart.linkedOrderId = orderId;
-    newCart.isTakeaway = order.isTakeaway || false;
-    newCart.selectedTable = order.tableNumber?._id || order.tableNumber || null;
     // Order mahsulotlarini savatga yuklash
     newCart.items = (order.items || []).map(item => ({
       id: item.product?._id || item.product,
@@ -953,7 +832,7 @@ const SaleModule = (() => {
 
     if (cart.selectedPaymentMethod === "mixed") {
       const { total } = getCartTotals();
-      cart.paymentDetails = { cash: total, card: 0, credit: 0 };
+      cart.paymentDetails = { cash: total, card: 0 };
     }
 
     renderPaymentModal();
@@ -1094,14 +973,10 @@ const SaleModule = (() => {
               <label><span class="material-icons">credit_card</span> Karta</label>
               <input type="text" id="pm-card" value="${cart.paymentDetails.card > 0 ? formatNum(cart.paymentDetails.card) : ""}" class="pm-mixed-input" placeholder="0" /> so'm
             </div>
-            <div class="pm-mixed-row">
-              <label><span class="material-icons">account_balance</span> Nasiya</label>
-              <input type="text" id="pm-credit" value="${cart.paymentDetails.credit > 0 ? formatNum(cart.paymentDetails.credit) : ""}" class="pm-mixed-input" placeholder="0" /> so'm
-            </div>
             <div class="pm-row">
               <span>Jami to'lov:</span>
-              <span id="pm-mixed-total" class="${Math.abs(cart.paymentDetails.cash + cart.paymentDetails.card + cart.paymentDetails.credit - total) < 0.01 ? "pm-green" : "pm-red"}">
-                ${(cart.paymentDetails.cash + cart.paymentDetails.card + cart.paymentDetails.credit).toLocaleString()} so'm
+              <span id="pm-mixed-total" class="${Math.abs(cart.paymentDetails.cash + cart.paymentDetails.card - total) < 0.01 ? "pm-green" : "pm-red"}">
+                ${(cart.paymentDetails.cash + cart.paymentDetails.card).toLocaleString()} so'm
               </span>
             </div>
             <div class="pm-row">
@@ -1265,16 +1140,16 @@ const SaleModule = (() => {
         cart.selectedPaymentMethod = btn.dataset.method;
         if (btn.dataset.method === "mixed") {
           const { total } = getCartTotals();
-          cart.paymentDetails = { cash: total, card: 0, credit: 0 };
+          cart.paymentDetails = { cash: total, card: 0 };
         } else {
-          cart.paymentDetails = { cash: 0, card: 0, credit: 0 };
+          cart.paymentDetails = { cash: 0, card: 0 };
         }
         renderPaymentModal();
       });
     });
 
     // Aralash to'lov kiritmalari
-    ["pm-cash", "pm-card", "pm-credit"].forEach((id) => {
+    ["pm-cash", "pm-card"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
         setupNumericInput(el, (num) => {
@@ -1285,8 +1160,7 @@ const SaleModule = (() => {
           const { total } = getCartTotals();
           const mixedSum =
             cart.paymentDetails.cash +
-            cart.paymentDetails.card +
-            cart.paymentDetails.credit;
+            cart.paymentDetails.card;
           if (totalEl) {
             totalEl.textContent = formatNum(mixedSum) + " so'm";
             totalEl.className =
@@ -1331,8 +1205,7 @@ const SaleModule = (() => {
     if (cart.selectedPaymentMethod === "mixed") {
       const mixedSum =
         cart.paymentDetails.cash +
-        cart.paymentDetails.card +
-        cart.paymentDetails.credit;
+        cart.paymentDetails.card;
       if (Math.abs(mixedSum - total) > 0.01) {
         showToast(
           `To'lov summasi noto'g'ri! Kerak: ${total.toLocaleString()} so'm, kiritilgan: ${mixedSum.toLocaleString()} so'm`,
@@ -1365,8 +1238,6 @@ const SaleModule = (() => {
       const saleData = {
         branchId: currentBranch?._id,
         sellerId: currentUser?._id,
-        tableNumber: cart.isTakeaway ? undefined : cart.selectedTable || undefined,
-        isTakeaway: cart.isTakeaway,
         items: cart.items.map((item) => ({
           productId: item.productId,
           quantity: item.qty,
@@ -1417,7 +1288,6 @@ const SaleModule = (() => {
       }
 
       fetchProducts(); // Qoldiqni yangilash
-      fetchTables(); // Stol statusini yangilash
       if (wasLinked) fetchPendingOrders(); // Buyurtmalar ro'yxatini yangilash
     } else {
       showToast(`Xatolik: ${result.error}`, "error");
@@ -1490,16 +1360,12 @@ const SaleModule = (() => {
     // Savat tablari
     const addCartBtn = document.getElementById("cart-add-btn");
     if (addCartBtn) {
-      addCartBtn.addEventListener("click", async () => {
+      addCartBtn.addEventListener("click", () => {
         if (carts.length >= 5) {
           showToast("Maksimum 5 ta savdo!", "warning");
           return;
         }
-        const selection = await showTableSelectModal();
-        if (!selection) return; // Bekor qilingan
         const newCart = createEmptyCart(carts.length);
-        newCart.isTakeaway = selection.isTakeaway;
-        newCart.selectedTable = selection.selectedTable;
         carts.push(newCart);
         activeCartIndex = carts.length - 1;
         renderCartTabs();
@@ -1573,14 +1439,13 @@ const SaleModule = (() => {
     // Ma'lumotlarni yuklash
     fetchCategories();
     fetchProducts();
-    fetchTables();
 
     // Tarix moduli
     initHistory();
   }
 
   async function refresh() {
-    await Promise.all([fetchCategories(), fetchProducts(), fetchTables()]);
+    await Promise.all([fetchCategories(), fetchProducts()]);
   }
 
   // ---- Sotuv Tarixi ----
@@ -1691,9 +1556,9 @@ const SaleModule = (() => {
       return;
     }
 
-    const paymentLabels = { cash: "Naqd", card: "Karta", credit: "Nasiya", mixed: "Aralash" };
-    const statusLabels = { completed: "Tugallangan", cancelled: "Bekor qilingan", pending: "Kutilmoqda", cooked: "Tayyor", refunded: "Qaytarilgan" };
-    const statusClasses = { completed: "hl-status-ok", cancelled: "hl-status-cancel", pending: "hl-status-pending", cooked: "hl-status-cooked", refunded: "hl-status-cancel" };
+    const paymentLabels = { cash: "Naqd", card: "Karta", mixed: "Aralash" };
+    const statusLabels = { completed: "Tugallangan", cancelled: "Bekor qilingan", refunded: "Qaytarilgan" };
+    const statusClasses = { completed: "hl-status-ok", cancelled: "hl-status-cancel", refunded: "hl-status-cancel" };
 
     el.innerHTML = sales.map(sale => {
       const date = new Date(sale.saleDate || sale.createdAt);
@@ -1701,11 +1566,6 @@ const SaleModule = (() => {
       const timeStr = date.toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" });
       const waiterName = sale.waiter?.fullName || sale.seller?.fullName || "";
       const waiterBadge = waiterName ? `<span class="hl-badge hl-badge-waiter"><span class="material-icons">person</span>${waiterName}</span>` : "";
-      const tableInfo = sale.isTakeaway
-        ? '<span class="hl-badge hl-badge-takeaway"><span class="material-icons">shopping_bag</span>Soboy</span>'
-        : sale.tableNumber
-          ? `<span class="hl-badge hl-badge-table"><span class="material-icons">table_restaurant</span>Stol ${sale.tableNumber.tableNumber || ""}</span>`
-          : "";
 
       return `
         <div class="history-item" data-sale-id="${sale._id}">
@@ -1714,8 +1574,7 @@ const SaleModule = (() => {
             <div class="hi-meta">
               <span class="hi-date"><span class="material-icons">schedule</span>${dateStr} ${timeStr}</span>
               ${waiterBadge}
-              ${tableInfo}
-              <span class="hl-badge hl-badge-payment"><span class="material-icons">${sale.paymentType === "cash" ? "payments" : sale.paymentType === "card" ? "credit_card" : "account_balance_wallet"}</span>${paymentLabels[sale.paymentType] || sale.paymentType}</span>
+              <span class="hl-badge hl-badge-payment"><span class="material-icons">${sale.paymentType === "cash" ? "payments" : sale.paymentType === "card" ? "credit_card" : "account_balance_wallet"}</span>${paymentLabels[sale.paymentType] || "To'lov"}</span>
             </div>
           </div>
           <div class="hi-right">
@@ -1827,9 +1686,9 @@ const SaleModule = (() => {
       const dateStr = date.toLocaleDateString("uz-UZ", { day: "2-digit", month: "2-digit", year: "numeric" });
       const timeStr = date.toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" });
 
-      const paymentLabels = { cash: "Naqd", card: "Karta", credit: "Nasiya", mixed: "Aralash" };
-      const statusLabels = { completed: "Tugallangan", cancelled: "Bekor qilingan", pending: "Kutilmoqda", cooked: "Tayyor", refunded: "Qaytarilgan" };
-      const detailStatusClasses = { completed: "hl-status-ok", cancelled: "hl-status-cancel", pending: "hl-status-pending", cooked: "hl-status-cooked", refunded: "hl-status-cancel" };
+      const paymentLabels = { cash: "Naqd", card: "Karta", mixed: "Aralash" };
+      const statusLabels = { completed: "Tugallangan", cancelled: "Bekor qilingan", refunded: "Qaytarilgan" };
+      const detailStatusClasses = { completed: "hl-status-ok", cancelled: "hl-status-cancel", refunded: "hl-status-cancel" };
 
       body.innerHTML = `
         <div class="sd-section">
@@ -1837,7 +1696,6 @@ const SaleModule = (() => {
           <div class="sd-row"><span class="sd-label">Sotuvchi:</span><span>${sale.seller?.fullName || "—"}</span></div>
           ${sale.waiter ? `<div class="sd-row"><span class="sd-label">Ofitsiant:</span><span>${sale.waiter.fullName || "—"}</span></div>` : ""}
           <div class="sd-row"><span class="sd-label">Filial:</span><span>${sale.branch?.name || "—"}</span></div>
-          ${sale.isTakeaway ? '<div class="sd-row"><span class="sd-label">Turi:</span><span>Soboy (olib ketish)</span></div>' : sale.tableNumber ? `<div class="sd-row"><span class="sd-label">Stol:</span><span>${sale.tableNumber.tableNumber || "—"}</span></div>` : ""}
           <div class="sd-row"><span class="sd-label">Holat:</span><span class="hl-status ${detailStatusClasses[sale.status] || ""}">${statusLabels[sale.status] || sale.status}</span></div>
         </div>
 
@@ -1864,12 +1722,11 @@ const SaleModule = (() => {
         </div>
 
         <div class="sd-section">
-          <div class="sd-row"><span class="sd-label">To'lov:</span><span>${paymentLabels[sale.paymentType] || sale.paymentType}</span></div>
+          <div class="sd-row"><span class="sd-label">To'lov:</span><span>${paymentLabels[sale.paymentType] || "To'lov"}</span></div>
           ${sale.paymentType === "mixed" && sale.paymentDetails ? `
             <div class="sd-mixed">
               ${sale.paymentDetails.cash ? `<div class="sd-row"><span>Naqd:</span><span>${formatNum(Math.round(sale.paymentDetails.cash))} so'm</span></div>` : ""}
               ${sale.paymentDetails.card ? `<div class="sd-row"><span>Karta:</span><span>${formatNum(Math.round(sale.paymentDetails.card))} so'm</span></div>` : ""}
-              ${sale.paymentDetails.credit ? `<div class="sd-row"><span>Nasiya:</span><span>${formatNum(Math.round(sale.paymentDetails.credit))} so'm</span></div>` : ""}
             </div>
           ` : ""}
         </div>
@@ -2407,7 +2264,7 @@ const SaleModule = (() => {
   }
 
   async function refresh() {
-    await Promise.all([fetchCategories(), fetchProducts(), fetchTables()]);
+    await Promise.all([fetchCategories(), fetchProducts()]);
   }
 
   function refreshHistoryIfActive() {
@@ -2470,25 +2327,11 @@ const SaleModule = (() => {
     `).join("");
   }
 
-  // ---- Pending Orders ----
+  // ---- POS mode: active orders disabled ----
   async function fetchPendingOrders() {
-    if (!currentBranch || !currentToken) return;
-    const grid = document.getElementById("orders-grid");
-    if (grid) grid.innerHTML = getOrdersSkeleton(6);
-    try {
-      const res = await fetch(
-        `${getServerUrl()}/api/sales?status=pending,cooked&branch=${currentBranch._id}&limit=50`,
-        { headers: getApiHeaders() }
-      );
-      const data = await res.json();
-      const orders = data.sales || data || [];
-      const ordersArr = Array.isArray(orders) ? orders : [];
-      pendingOrdersList = ordersArr;
-      renderOrdersPage(ordersArr);
-      renderCartTabs();
-    } catch (err) {
-      console.error("Pending orders xatosi:", err);
-    }
+    pendingOrdersList = [];
+    renderOrdersPage([]);
+    renderCartTabs();
   }
 
   // ---- Orders Page (alohida tab) ----
@@ -2512,21 +2355,15 @@ const SaleModule = (() => {
     }
 
     grid.innerHTML = orders.map(order => {
-      const isCooked = order.status === "cooked";
-      const tableLabel = order.isTakeaway
-        ? '<span class="material-icons">directions_walk</span> Soboy'
-        : order.tableNumber
-          ? `Stol ${order.tableNumber.tableNumber || order.tableNumber}`
-          : "";
-      const statusBadge = isCooked
-        ? '<span class="poc-status-badge poc-status-cooked"><span class="material-icons">check_circle</span>Tayyor</span>'
-        : '<span class="poc-status-badge poc-status-pending"><span class="material-icons">schedule</span>Kutilmoqda</span>';
+      const statusBadge = order.status === "cancelled"
+        ? '<span class="poc-status-badge"><span class="material-icons">cancel</span>Bekor qilingan</span>'
+        : '<span class="poc-status-badge"><span class="material-icons">check_circle</span>Tugallangan</span>';
       const itemCount = (order.items || []).length;
 
       return `
-        <div class="pending-order-card ${isCooked ? "poc-cooked" : ""}">
+        <div class="pending-order-card">
           <div class="poc-header">
-            <span class="poc-number">${tableLabel || order.saleNumber}</span>
+            <span class="poc-number">${order.saleNumber}</span>
             <span class="poc-sale-num">${order.saleNumber}</span>
           </div>
           ${statusBadge}
@@ -2534,11 +2371,6 @@ const SaleModule = (() => {
           <div class="poc-footer">
             <span class="poc-total">${formatNum(order.total)} so'm</span>
             <div class="poc-actions">
-              ${!isCooked ? `
-                <button class="poc-cook-btn oc-cook-btn" data-sale-id="${order._id}">
-                  <span class="material-icons">outdoor_grill</span>Tayyor
-                </button>
-              ` : ""}
               <button class="poc-close-btn oc-close-btn" data-sale-id="${order._id}">
                 <span class="material-icons">check_circle</span>Yopish
               </button>
@@ -2547,32 +2379,6 @@ const SaleModule = (() => {
         </div>
       `;
     }).join("");
-
-    // "Tayyor" tugma handler
-    grid.querySelectorAll(".oc-cook-btn").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        const saleId = btn.dataset.saleId;
-        btn.disabled = true;
-        btn.innerHTML = '<span class="material-icons spin">sync</span>';
-        try {
-          const res = await fetch(`${getServerUrl()}/api/sales/${saleId}/status`, {
-            method: "PATCH",
-            headers: getApiHeaders(),
-            body: JSON.stringify({ status: "cooked" }),
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            showToast(data.message || "Xato", "error");
-          } else {
-            showToast(`${data.sale?.saleNumber || ""} tayyor deb belgilandi`, "success");
-          }
-          fetchPendingOrders();
-        } catch (err) {
-          showToast("Xato: " + err.message, "error");
-          fetchPendingOrders();
-        }
-      });
-    });
 
     // "Yopish" tugma handler
     grid.querySelectorAll(".oc-close-btn").forEach(btn => {
@@ -2619,11 +2425,6 @@ const SaleModule = (() => {
     }));
 
     function renderEditModal() {
-      const tableLabel = order.isTakeaway
-        ? "Soboy"
-        : order.tableNumber?.tableNumber
-          ? `Stol ${order.tableNumber.tableNumber}`
-          : "";
       const total = editItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
 
       modal.innerHTML = `
@@ -2631,7 +2432,6 @@ const SaleModule = (() => {
           <div class="oem-header">
             <div>
               <span class="oem-title">#${order.saleNumber}</span>
-              ${tableLabel ? `<span class="oem-table">${tableLabel}</span>` : ""}
             </div>
             <button class="oem-close-btn" id="oem-close">
               <span class="material-icons">close</span>
@@ -2940,9 +2740,6 @@ const SaleModule = (() => {
         <div class="csm-method" data-method="card">
           <span class="material-icons">credit_card</span>Karta
         </div>
-        <div class="csm-method" data-method="credit">
-          <span class="material-icons">account_balance_wallet</span>Nasiya
-        </div>
         <div class="csm-method" data-method="mixed">
           <span class="material-icons">shuffle</span>Aralash
         </div>
@@ -2955,10 +2752,6 @@ const SaleModule = (() => {
         <div>
           <label>Karta</label>
           <input type="text" id="csm-card" placeholder="0" inputmode="numeric" />
-        </div>
-        <div>
-          <label>Nasiya</label>
-          <input type="text" id="csm-credit" placeholder="0" inputmode="numeric" />
         </div>
       </div>
       <label class="csm-print-toggle" id="csm-print-toggle">
@@ -3071,7 +2864,7 @@ const SaleModule = (() => {
     });
 
     // Aralash to'lov inputlarini formatlash
-    ["csm-cash", "csm-card", "csm-credit"].forEach(id => {
+    ["csm-cash", "csm-card"].forEach(id => {
       const el = body.querySelector("#" + id);
       if (el) setupNumericInput(el, () => {});
     });
@@ -3086,7 +2879,6 @@ const SaleModule = (() => {
         paymentDetails = {
           cash: parseAmountInputValue(document.getElementById("csm-cash")?.value || 0),
           card: parseAmountInputValue(document.getElementById("csm-card")?.value || 0),
-          credit: parseAmountInputValue(document.getElementById("csm-credit")?.value || 0),
         };
         // Jami to'lovni hisoblash
         const discountEnabledCheck = document.getElementById("csm-discount-check")?.checked || false;
@@ -3102,7 +2894,7 @@ const SaleModule = (() => {
           expectedTotal -= discountValCheck;
         }
         expectedTotal = Math.max(0, Math.round(expectedTotal));
-        const mixedSum = paymentDetails.cash + paymentDetails.card + paymentDetails.credit;
+        const mixedSum = paymentDetails.cash + paymentDetails.card;
         if (Math.abs(mixedSum - expectedTotal) > 1) {
           showToast(`To'lov summasi noto'g'ri! Kerak: ${formatNum(expectedTotal)} so'm, kiritilgan: ${formatNum(mixedSum)} so'm`, "error");
           btn.disabled = false;
@@ -3180,7 +2972,6 @@ const SaleModule = (() => {
     init,
     refresh,
     fetchProducts,
-    fetchTables,
     renderCategories,
     initHistory,
     fetchSaleHistory,

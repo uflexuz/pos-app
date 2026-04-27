@@ -1,4 +1,4 @@
-/* Hadya Printer - Zamonaviy UI Stillari */
+/* UFLEX POS Printer - Zamonaviy UI Stillari */
 
 * {
   margin: 0;
@@ -227,7 +227,7 @@ body {
   50% { opacity: 0.4; }
 }
 
-/* Kirish ekrani - Telegram uslubi */
+/* Kirish ekrani */
 .login-screen {
   position: fixed;
   top: var(--titlebar-height);
@@ -1015,16 +1015,6 @@ body {
   font-size: 14px;
 }
 
-/* Cooked order card */
-.pending-order-card.poc-cooked {
-  border-color: rgba(76, 175, 80, 0.45);
-  background: #F1F8E9;
-}
-
-.pending-order-card.poc-cooked:hover {
-  background: rgba(76, 175, 80, 0.08);
-}
-
 .poc-status-badge {
   font-size: 11px;
   font-weight: 600;
@@ -1042,36 +1032,9 @@ body {
   color: #FF6D00;
 }
 
-.poc-status-cooked {
-  color: #4CAF50;
-}
-
 .poc-actions {
   display: flex;
   gap: 4px;
-}
-
-.poc-cook-btn {
-  background: #4CAF50;
-  color: #fff;
-  border: none;
-  border-radius: 7px;
-  padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  transition: background 0.15s;
-}
-
-.poc-cook-btn:hover {
-  background: #388E3C;
-}
-
-.poc-cook-btn .material-icons {
-  font-size: 14px;
 }
 
 /* Orders Page (Buyurtmalar tab) */
@@ -1163,11 +1126,6 @@ body {
   border-color: rgba(255, 160, 0, 0.4);
 }
 
-.order-card-cooked {
-  border-color: rgba(76, 175, 80, 0.5);
-  background: #F9FFF4;
-}
-
 .oc-header {
   display: flex;
   align-items: center;
@@ -1209,11 +1167,6 @@ body {
 .oc-status-pending {
   background: #FFF3E0;
   color: #E65100;
-}
-
-.oc-status-cooked {
-  background: #E8F5E9;
-  color: #2E7D32;
 }
 
 .oc-table {
@@ -1284,7 +1237,6 @@ body {
   gap: 6px;
 }
 
-.oc-cook-btn,
 .oc-close-btn {
   border: none;
   border-radius: 8px;
@@ -1298,23 +1250,12 @@ body {
   transition: background 0.15s, transform 0.1s;
 }
 
-.oc-cook-btn:active,
 .oc-close-btn:active {
   transform: scale(0.97);
 }
 
-.oc-cook-btn .material-icons,
 .oc-close-btn .material-icons {
   font-size: 16px;
-}
-
-.oc-cook-btn {
-  background: #4CAF50;
-  color: #fff;
-}
-
-.oc-cook-btn:hover {
-  background: #388E3C;
 }
 
 .oc-close-btn {
@@ -1326,7 +1267,6 @@ body {
   background: #E65100;
 }
 
-.oc-cook-btn:disabled,
 .oc-close-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
@@ -1806,145 +1746,6 @@ body {
   justify-content: center;
   font-size: 14px;
   line-height: 1;
-}
-
-
-/* Table Selection Modal */
-.table-select-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.4);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 5000;
-  backdrop-filter: blur(2px);
-}
-
-.table-select-modal {
-  background: #FFFFFF;
-  border-radius: 14px;
-  width: 100%;
-  max-width: 400px;
-  max-height: 80vh;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.18);
-  animation: fadeIn 0.18s ease;
-}
-
-.table-select-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 18px;
-  border-bottom: 1px solid rgba(0,0,0,0.06);
-}
-
-.table-select-header h3 {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.table-select-body {
-  padding: 16px 18px;
-  overflow-y: auto;
-}
-
-.table-select-section {
-  margin-bottom: 16px;
-}
-
-.table-select-section:last-child {
-  margin-bottom: 0;
-}
-
-.table-select-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin-bottom: 10px;
-}
-
-.table-select-takeaway {
-  width: 100%;
-  padding: 14px;
-  border: none;
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.04);
-  color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  transition: background 0.15s, color 0.15s;
-  font-family: inherit;
-}
-
-.table-select-takeaway:hover {
-  background: var(--primary-hover-bg);
-  color: var(--primary);
-}
-
-.table-select-takeaway .material-icons {
-  font-size: 20px;
-}
-
-.table-select-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
-  gap: 8px;
-}
-
-.table-select-btn {
-  padding: 12px 8px;
-  border: none;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.04);
-  color: var(--text-primary);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  transition: background 0.15s, color 0.15s;
-  font-family: inherit;
-}
-
-.table-select-btn:hover:not([disabled]) {
-  background: var(--primary-hover-bg);
-  color: var(--primary);
-}
-
-.table-select-btn .material-icons {
-  font-size: 20px;
-}
-
-.table-select-btn[disabled] {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.table-select-btn.ts-occupied {
-  background: rgba(229, 57, 53, 0.08);
-  color: var(--error);
-  opacity: 0.5;
-}
-
-.table-select-btn.ts-available .material-icons {
-  color: var(--primary);
 }
 
 /* Mahsulotlar tarmog'i */
@@ -3869,16 +3670,6 @@ input::placeholder {
   font-size: 12px;
 }
 
-.hl-badge-takeaway {
-  background: rgba(243, 156, 18, 0.1);
-  color: var(--warning);
-}
-
-.hl-badge-table {
-  background: rgba(42, 171, 238, 0.1);
-  color: var(--primary);
-}
-
 .hl-badge-payment {
   background: var(--bg-input);
   color: var(--text-secondary);
@@ -3991,11 +3782,6 @@ input::placeholder {
 .hl-status-pending {
   background: rgba(243, 156, 18, 0.1);
   color: var(--warning);
-}
-
-.hl-status-cooked {
-  background: rgba(76, 175, 80, 0.1);
-  color: #4CAF50;
 }
 
 .history-pagination {
@@ -4433,7 +4219,7 @@ input::placeholder {
   background: rgba(0, 0, 0, 0.22);
 }
 
-/* Telegram-style active press */
+/* Active press */
 .btn:active,
 .btn-sale-pay:active,
 .btn-sale-confirm:active,
@@ -4443,9 +4229,7 @@ input::placeholder {
 .cart-tab-add:active,
 .cart-tab-remove:active,
 .sp-add-btn:active,
-.pm-method:active,
-.table-select-takeaway:active,
-.table-select-btn:active:not([disabled]) {
+.pm-method:active {
   transform: scale(0.98);
   transition-duration: 0.05s;
 }

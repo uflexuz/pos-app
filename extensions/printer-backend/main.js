@@ -235,7 +235,7 @@ app.post("/api/printer/print-sale", async (req, res) => {
 
 // Start server
 server.listen(PORT, "127.0.0.1", () => {
-  console.log(`Hadya Printer Backend running on http://127.0.0.1:${PORT}`);
+  console.log(`UFLEX POS Printer Backend running on http://127.0.0.1:${PORT}`);
   
   // Auto-initialize
   setTimeout(() => {

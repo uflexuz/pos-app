@@ -4,7 +4,7 @@ const path = require("path");
 const settingsFile = path.join(__dirname, "settings.json");
 const DEFAULT_SETTINGS = {
   printerIp: "192.168.123.100",
-  socketUrl: "https://hadya.up.railway.app",
+  socketUrl: "https://pos-system-uflex.up.railway.app",
   language: "uz",
   user: null,
   branch: null,

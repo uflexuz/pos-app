@@ -1,7 +1,7 @@
 {
-  "name": "hadya-printer-backend",
+  "name": "uflex-pos-printer-backend",
   "version": "1.0.0",
-  "description": "Hadya Printer Backend Service",
+  "description": "UFLEX POS Printer Backend Service",
   "main": "main.js",
   "scripts": {
     "start": "node main.js"

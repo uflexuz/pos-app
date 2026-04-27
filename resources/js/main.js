@@ -1,4 +1,4 @@
-// Hadya Printer Ilovasi - Neutralino Frontend
+// UFLEX POS Printer Ilovasi - Neutralino Frontend
 // Backend WebSocket ulanishi
 const BACKEND_URL = "ws://127.0.0.1:45123/ws";
 const API_URL = "http://127.0.0.1:45123/api";
@@ -20,7 +20,7 @@ const AppStorage = {
 let ws = null;
 let currentSettings = {
   printerIp: "192.168.123.100",
-  socketUrl: "https://hadya.up.railway.app",
+  socketUrl: "https://pos-system-uflex.up.railway.app",
 };
 let currentUser = null;
 let currentBranch = null;
@@ -308,24 +308,12 @@ function handleBackendMessage(message) {
       break;
 
     case "new-sale-notification":
-      if (data.status === "pending") {
-        showToast(`Yangi buyurtma: ${data.saleNumber || ""} — ${(data.total || 0).toLocaleString()} so'm`, "info");
-      } else if (data.status === "cooked") {
-        showToast(`Tayyor: ${data.saleNumber || ""} — oshpaz tayyorladi`, "success");
-      } else if (data.status === "completed") {
+      if (data.status === "completed") {
         showToast(`Yopildi: ${data.saleNumber || ""}`, "success");
       } else if (data.status === "cancelled") {
         showToast(`Bekor qilindi: ${data.saleNumber || ""}`, "warning");
       } else {
         showToast(`Yangi sotuv: ${data.saleNumber || ""} — ${(data.total || 0).toLocaleString()} so'm`, "info");
-      }
-      if (typeof SaleModule !== "undefined") {
-        if (SaleModule.fetchPendingOrders) SaleModule.fetchPendingOrders();
-      }
-      // Avtomatik buyurtmalar tabga o'tish
-      const buyurtmalarBtn = document.querySelector('.tab-btn[data-tab="buyurtmalar"]');
-      if (buyurtmalarBtn && !buyurtmalarBtn.classList.contains("active")) {
-        buyurtmalarBtn.click();
       }
       break;
 
@@ -536,7 +524,7 @@ function showMainContent() {
 
   // Aktiv tab mazmunini ko'rinadigan qilish
   const activeTabBtn = document.querySelector('.tab-btn.active');
-  const activeTabId = activeTabBtn ? activeTabBtn.dataset.tab : 'buyurtmalar';
+  const activeTabId = activeTabBtn ? activeTabBtn.dataset.tab : 'sotuv';
   document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
   const activeTabContent = document.getElementById(`tab-${activeTabId}`);
   if (activeTabContent) {
@@ -789,7 +777,7 @@ function testSaleCheck(event) {
 
   const testData = {
     saleNumber: "TEST-" + Date.now(),
-    branch: { name: "HADYA KAFE - Test" },
+    branch: { name: "UFLEX POS - Test" },
     createdAt: new Date().toISOString(),
     items: [
       { productName: "Osh", quantity: 2, unitPrice: 25000, totalPrice: 50000 },
@@ -804,7 +792,7 @@ function testSaleCheck(event) {
     taxAmount: 8316,
     total: 77616,
     paymentType: "mixed",
-    paymentDetails: { cash: 50000, card: 27616, credit: 0 },
+    paymentDetails: { cash: 50000, card: 27616 },
   };
 
   sendToBackend({ type: "print-sale-check", payload: testData });
@@ -1058,8 +1046,8 @@ async function handleRefresh() {
 
   try {
     await Promise.all([
-      SaleModule.refresh(),            // sotuv: kategoriyalar, mahsulotlar, stollar
-      SaleModule.fetchPendingOrders(), // buyurtmalar ro'yxati
+      SaleModule.refresh(),            // sotuv: kategoriyalar va mahsulotlar
+      SaleModule.fetchPendingOrders(),
       SaleModule.fetchSaleHistory(1),  // order tarix (1-sahifa)
     ]);
     showToast('Barcha ma\'lumotlar yangilandi', 'success');

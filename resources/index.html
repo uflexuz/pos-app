@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Hadya Printer</title>
+    <title>UFLEX POS Printer</title>
     <style>
       @font-face {
         font-family: 'Material Icons';
@@ -36,7 +36,7 @@
     <div id="titlebar" style="display:none">
       <div class="titlebar-drag">
         <img src="icons/logo.png" alt="Logo" class="titlebar-icon" />
-        <span class="titlebar-title">Hadya Printer</span>
+        <span class="titlebar-title">UFLEX POS Printer</span>
       </div>
       <div class="window-controls">
         <!-- Connection Status Button -->
@@ -89,7 +89,7 @@
           <div class="login-logo-wrap">
             <img src="icons/logo.png" alt="Logo" class="login-logo" />
           </div>
-          <h2>Hadya Printer</h2>
+          <h2>UFLEX POS Printer</h2>
           <p>Tizimga kirish uchun ma'lumotlaringizni kiriting</p>
         </div>
         <form id="login-form" class="login-form">
@@ -151,12 +151,7 @@
 
         <!-- Tab Navigation -->
         <div class="tab-navigation">
-          <button class="tab-btn active" data-tab="buyurtmalar">
-            <span class="material-icons">restaurant</span>
-            Buyurtmalar
-            <span class="orders-tab-badge" id="orders-tab-badge" style="display:none">0</span>
-          </button>
-          <button class="tab-btn" data-tab="sotuv">
+          <button class="tab-btn active" data-tab="sotuv">
             <span class="material-icons">point_of_sale</span>
             Sotuv
           </button>
@@ -179,7 +174,7 @@
       <!-- Tab Contents -->
       <div class="tab-contents">
         <!-- Buyurtmalar Tab -->
-        <div id="tab-buyurtmalar" class="tab-content active">
+        <div id="tab-buyurtmalar" class="tab-content">
           <div class="orders-page">
             <div class="orders-page-header">
               <h2 class="orders-page-title">
@@ -198,7 +193,7 @@
         </div>
 
         <!-- Sotuv Tab - Native Sale Layout -->
-        <div id="tab-sotuv" class="tab-content">
+        <div id="tab-sotuv" class="tab-content active">
           <div class="sale-layout">
             <!-- Left: Product Grid -->
             <div class="sale-products">
@@ -212,18 +207,6 @@
               <!-- Categories Bar -->
               <div class="sale-categories" id="sale-categories">
                 <button class="cat-btn active" data-cat="all">Barchasi</button>
-              </div>
-              <!-- Table Selection Modal -->
-              <div class="table-select-overlay" id="table-select-modal" style="display:none">
-                <div class="table-select-modal">
-                  <div class="table-select-header">
-                    <h3>Xizmat turini tanlang</h3>
-                    <button class="sale-modal-close" id="table-select-close">
-                      <span class="material-icons">close</span>
-                    </button>
-                  </div>
-                  <div class="table-select-body" id="table-select-body"></div>
-                </div>
               </div>
               <!-- Products Grid -->
               <div class="sale-product-grid-wrap">
@@ -358,7 +341,6 @@
                       <div class="cs-option cs-active" data-value="">Barchasi</div>
                       <div class="cs-option" data-value="cash">Naqd</div>
                       <div class="cs-option" data-value="card">Karta</div>
-                      <div class="cs-option" data-value="credit">Nasiya</div>
                       <div class="cs-option" data-value="mixed">Aralash</div>
                     </div>
                   </div>
@@ -374,7 +356,6 @@
                       <div class="cs-option cs-active" data-value="">Barchasi</div>
                       <div class="cs-option" data-value="completed">Tugallangan</div>
                       <div class="cs-option" data-value="cancelled">Bekor qilingan</div>
-                      <div class="cs-option" data-value="pending">Kutilmoqda</div>
                     </div>
                   </div>
                 </div>
@@ -516,7 +497,7 @@
                   <input
                     type="text"
                     id="socket-url"
-                    placeholder="https://hadya.up.railway.app"
+                    placeholder="https://pos-system-uflex.up.railway.app"
                   />
                 </div>
                 <div class="button-group">

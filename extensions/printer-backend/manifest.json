@@ -1,6 +1,6 @@
 {
-  "applicationId": "js.hadya.printer.backend",
-  "name": "Hadya Printer Backend",
+  "applicationId": "js.uflex.pos.printer.backend",
+  "name": "UFLEX POS Printer Backend",
   "version": "1.0.0",
   "description": "Backend service for printer operations",
   "binaryType": "interpreted",
