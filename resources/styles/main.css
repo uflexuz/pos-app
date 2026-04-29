@@ -2448,6 +2448,10 @@ body {
   color: var(--text-secondary);
 }
 
+#pm-notes {
+  margin-top: 16px;
+}
+
 .pm-divider {
   height: 1px;
   background: var(--border);
@@ -3675,12 +3679,12 @@ input::placeholder {
   color: var(--text-secondary);
 }
 
-.hl-badge-waiter {
+.hl-badge-seller {
   background: rgba(155, 89, 182, 0.1);
   color: #9b59b6;
 }
 
-.waiter-summary {
+.seller-summary {
   padding: 16px;
   display: flex;
   flex-direction: column;

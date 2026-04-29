@@ -35,7 +35,7 @@ const SaleModule = (() => {
   ];
 
   const DEFAULT_CATEGORY_META_BY_KEY = new Map(
-    DEFAULT_CATEGORY_META.map((item) => [item.key, item])
+    DEFAULT_CATEGORY_META.map((item) => [item.key, item]),
   );
 
   function createEmptyCart(id) {
@@ -69,6 +69,10 @@ const SaleModule = (() => {
 
   function parseAmountInputValue(value) {
     return parseInt(String(value || "").replace(/[^0-9]/g, ""), 10) || 0;
+  }
+
+  function getLocalDateKey(date = new Date()) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   }
 
   function roundQty2(value) {
@@ -211,7 +215,7 @@ const SaleModule = (() => {
     try {
       const res = await fetch(
         `${getServerUrl()}/api/inventory?branch=${branch._id}&limit=1000`,
-        { headers: getApiHeaders() }
+        { headers: getApiHeaders() },
       );
       const data = await res.json();
 
@@ -307,11 +311,14 @@ const SaleModule = (() => {
 
   async function editItemsToOrder(orderId, data) {
     try {
-      const res = await fetch(`${getServerUrl()}/api/sales/${orderId}/edit-items`, {
-        method: "PUT",
-        headers: getApiHeaders(),
-        body: JSON.stringify(data),
-      });
+      const res = await fetch(
+        `${getServerUrl()}/api/sales/${orderId}/edit-items`,
+        {
+          method: "PUT",
+          headers: getApiHeaders(),
+          body: JSON.stringify(data),
+        },
+      );
       const result = await res.json();
       if (!res.ok) throw new Error(result.message || "Xato");
       return { success: true, data: result };
@@ -326,7 +333,8 @@ const SaleModule = (() => {
     filteredProducts = products.filter((p) => {
       if (!q) return true;
       if (p.name.toLowerCase().includes(q)) return true;
-      if (p.tags && p.tags.some((t) => t.toLowerCase().includes(q))) return true;
+      if (p.tags && p.tags.some((t) => t.toLowerCase().includes(q)))
+        return true;
       return false;
     });
     renderProductGrid();
@@ -375,7 +383,10 @@ const SaleModule = (() => {
       return false;
     }
     item.qty = nextQty;
-    if (!keepManualAmount && Object.prototype.hasOwnProperty.call(item, "manualAmount")) {
+    if (
+      !keepManualAmount &&
+      Object.prototype.hasOwnProperty.call(item, "manualAmount")
+    ) {
       delete item.manualAmount;
     }
     renderCart();
@@ -392,7 +403,7 @@ const SaleModule = (() => {
     const cart = getActiveCart();
     const subtotal = cart.items.reduce(
       (sum, i) => sum + (i.salePrice || 0) * i.qty,
-      0
+      0,
     );
     const tax = cart.serviceChargeEnabled
       ? subtotal * (APP_CONFIG.taxPercent / 100)
@@ -411,9 +422,11 @@ const SaleModule = (() => {
     const container = document.getElementById("sale-categories");
     if (!container) return;
 
-    const productCats = [...new Set(
-      products.map((p) => normalizeCategoryKey(p.category || "other"))
-    )];
+    const productCats = [
+      ...new Set(
+        products.map((p) => normalizeCategoryKey(p.category || "other")),
+      ),
+    ];
 
     const orderedKeys = [];
     const pushIfMissing = (key) => {
@@ -434,7 +447,7 @@ const SaleModule = (() => {
     container.style.display = "flex";
 
     const backendByKey = new Map(
-      backendCategories.map((cat) => [normalizeCategoryKey(cat.key), cat])
+      backendCategories.map((cat) => [normalizeCategoryKey(cat.key), cat]),
     );
 
     const getCatInfo = (key) => {
@@ -463,12 +476,8 @@ const SaleModule = (() => {
     container.innerHTML = availableCats
       .map((key) => {
         const c = getCatInfo(key);
-        const iconHtml = c.emoji
-          ? `<span class="cat-emoji" aria-hidden="true">${escapeHtml(c.emoji)}</span>`
-          : `<span class="material-icons cat-icon">${escapeHtml(c.icon || "category")}</span>`;
-
         return `<button class="cat-btn${selectedCategory === key ? " active" : ""}" data-cat="${escapeHtml(key)}">
-          ${iconHtml}${escapeHtml(c.label)}
+          ${escapeHtml(c.label)}
         </button>`;
       })
       .join("");
@@ -476,7 +485,9 @@ const SaleModule = (() => {
     container.querySelectorAll(".cat-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         selectedCategory = btn.dataset.cat;
-        container.querySelectorAll(".cat-btn").forEach((b) => b.classList.remove("active"));
+        container
+          .querySelectorAll(".cat-btn")
+          .forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         renderProductGrid();
       });
@@ -494,15 +505,20 @@ const SaleModule = (() => {
     }
 
     // Kategoriya filtri (sale versiyasidek — displayProducts)
-    const displayProducts = selectedCategory === "all"
-      ? filteredProducts
-      : filteredProducts.filter((p) => (p.category || "other") === selectedCategory);
+    const displayProducts =
+      selectedCategory === "all"
+        ? filteredProducts
+        : filteredProducts.filter(
+            (p) => (p.category || "other") === selectedCategory,
+          );
 
     if (displayProducts.length === 0) {
       grid.innerHTML = `<div class="sale-loading"><span class="material-icons">inventory_2</span><span>${
-        searchQuery ? "Qidiruv bo'yicha mahsulot topilmadi"
-        : selectedCategory === "all" ? "Mahsulotlar mavjud emas"
-        : "Bu kategoriyada mahsulot yo'q"
+        searchQuery
+          ? "Qidiruv bo'yicha mahsulot topilmadi"
+          : selectedCategory === "all"
+            ? "Mahsulotlar mavjud emas"
+            : "Bu kategoriyada mahsulot yo'q"
       }</span></div>`;
       return;
     }
@@ -537,7 +553,6 @@ const SaleModule = (() => {
         }
       });
     });
-
   }
 
   // ---- Ko'rsatish: Savat dropdown ----
@@ -553,7 +568,9 @@ const SaleModule = (() => {
     if (label) {
       const cart = getActiveCart();
       if (cart.linkedOrderId) {
-        const order = pendingOrdersList.find(o => o._id === cart.linkedOrderId);
+        const order = pendingOrdersList.find(
+          (o) => o._id === cart.linkedOrderId,
+        );
         const num = order ? order.saleNumber : "";
         label.textContent = `#${num} (tahrirlash)`;
       } else {
@@ -565,7 +582,12 @@ const SaleModule = (() => {
     let menuHtml = carts
       .map((c, i) => {
         const info = c.linkedOrderId
-          ? (() => { const o = pendingOrdersList.find(x => x._id === c.linkedOrderId); return o ? `#${o.saleNumber}` : ""; })()
+          ? (() => {
+              const o = pendingOrdersList.find(
+                (x) => x._id === c.linkedOrderId,
+              );
+              return o ? `#${o.saleNumber}` : "";
+            })()
           : "";
         const lbl = c.linkedOrderId ? `${info} (tahrirlash)` : `Savdo ${i + 1}`;
         return `<div class="cart-dropdown-item${i === activeCartIndex ? " active" : ""}" data-cart="${i}">${lbl}</div>`;
@@ -585,12 +607,14 @@ const SaleModule = (() => {
     });
 
     // Aktiv buyurtma tanlash - savatga yuklash
-    menu.querySelectorAll(".cart-dropdown-item[data-order-id]").forEach((item) => {
-      item.addEventListener("click", () => {
-        dropdown.classList.remove("open");
-        loadOrderIntoCart(item.dataset.orderId);
+    menu
+      .querySelectorAll(".cart-dropdown-item[data-order-id]")
+      .forEach((item) => {
+        item.addEventListener("click", () => {
+          dropdown.classList.remove("open");
+          loadOrderIntoCart(item.dataset.orderId);
+        });
       });
-    });
 
     // Trigger click — dropdown ochish/yopish
     trigger.onclick = (e) => {
@@ -629,7 +653,7 @@ const SaleModule = (() => {
     const newCart = createEmptyCart(carts.length);
     newCart.linkedOrderId = orderId;
     // Order mahsulotlarini savatga yuklash
-    newCart.items = (order.items || []).map(item => ({
+    newCart.items = (order.items || []).map((item) => ({
       id: item.product?._id || item.product,
       productId: item.product?._id || item.product,
       name: item.productName || item.product?.name || "Noma'lum",
@@ -642,7 +666,10 @@ const SaleModule = (() => {
     activeCartIndex = carts.length - 1;
     renderCartTabs();
     renderCart();
-    showToast(`#${order.saleNumber} buyurtma tahrirlash uchun ochildi`, "success");
+    showToast(
+      `#${order.saleNumber} buyurtma tahrirlash uchun ochildi`,
+      "success",
+    );
   }
 
   // Dropdown tashqarisiga bosganda yopish
@@ -727,7 +754,7 @@ const SaleModule = (() => {
             />
           </div>
         </div>
-      </div>`
+      </div>`,
       )
       .join("");
 
@@ -784,7 +811,9 @@ const SaleModule = (() => {
           if (Object.prototype.hasOwnProperty.call(item, "manualAmount")) {
             delete item.manualAmount;
           }
-          input.value = formatAmountInputValue(calcAmountFromQty(item.qty, unitPrice));
+          input.value = formatAmountInputValue(
+            calcAmountFromQty(item.qty, unitPrice),
+          );
           return;
         }
 
@@ -792,7 +821,9 @@ const SaleModule = (() => {
         const nextQty = calcQtyFromAmount(amount, unitPrice);
         if (nextQty <= 0) {
           delete item.manualAmount;
-          input.value = formatAmountInputValue(calcAmountFromQty(item.qty, unitPrice));
+          input.value = formatAmountInputValue(
+            calcAmountFromQty(item.qty, unitPrice),
+          );
           return;
         }
 
@@ -804,7 +835,9 @@ const SaleModule = (() => {
           if (Object.prototype.hasOwnProperty.call(item, "manualAmount")) {
             delete item.manualAmount;
           }
-          input.value = formatAmountInputValue(calcAmountFromQty(item.qty, unitPrice));
+          input.value = formatAmountInputValue(
+            calcAmountFromQty(item.qty, unitPrice),
+          );
         }
       });
     });
@@ -820,7 +853,8 @@ const SaleModule = (() => {
       const payBtn = document.getElementById("btn-pay");
       if (payBtn) {
         payBtn.disabled = true;
-        payBtn.innerHTML = '<span class="material-icons spin">sync</span> Saqlanmoqda...';
+        payBtn.innerHTML =
+          '<span class="material-icons spin">sync</span> Saqlanmoqda...';
       }
       await completePayment();
       if (payBtn) {
@@ -1017,7 +1051,8 @@ const SaleModule = (() => {
       if (taxAmountEl) taxAmountEl.textContent = `${tax.toLocaleString()} so'm`;
 
       const subtotalWithTaxEl = document.querySelector(".pm-subtotal-with-tax");
-      if (subtotalWithTaxEl) subtotalWithTaxEl.textContent = `${subtotalWithTax.toLocaleString()} so'm`;
+      if (subtotalWithTaxEl)
+        subtotalWithTaxEl.textContent = `${subtotalWithTax.toLocaleString()} so'm`;
 
       updatePaymentTotals();
     };
@@ -1065,13 +1100,14 @@ const SaleModule = (() => {
       discountTypeDd.querySelectorAll(".csm-dropdown-item").forEach((item) => {
         item.addEventListener("click", (e) => {
           e.stopPropagation();
-          const nextType = item.dataset.value === "percent" ? "percent" : "amount";
+          const nextType =
+            item.dataset.value === "percent" ? "percent" : "amount";
           cart.discountType = nextType;
           cart.discountPercent = 0;
 
-          discountTypeDd.querySelectorAll(".csm-dropdown-item").forEach((i) =>
-            i.classList.remove("active")
-          );
+          discountTypeDd
+            .querySelectorAll(".csm-dropdown-item")
+            .forEach((i) => i.classList.remove("active"));
           item.classList.add("active");
           if (selected) selected.textContent = item.textContent;
           if (menu) menu.classList.remove("open");
@@ -1086,7 +1122,9 @@ const SaleModule = (() => {
 
     if (!window._pmDiscountDropdownOutsideSet) {
       document.addEventListener("click", () => {
-        const openMenu = document.querySelector("#pm-discount-type-dd .csm-dropdown-menu.open");
+        const openMenu = document.querySelector(
+          "#pm-discount-type-dd .csm-dropdown-menu.open",
+        );
         if (openMenu) openMenu.classList.remove("open");
       });
       window._pmDiscountDropdownOutsideSet = true;
@@ -1105,14 +1143,20 @@ const SaleModule = (() => {
             discountValue.placeholder = "so'm";
           }
           if (discountTypeDd) {
-            const selected = discountTypeDd.querySelector(".csm-dropdown-selected");
+            const selected = discountTypeDd.querySelector(
+              ".csm-dropdown-selected",
+            );
             if (selected) selected.textContent = "So'm";
-            const openMenu = discountTypeDd.querySelector(".csm-dropdown-menu.open");
+            const openMenu = discountTypeDd.querySelector(
+              ".csm-dropdown-menu.open",
+            );
             if (openMenu) openMenu.classList.remove("open");
             discountTypeDd
               .querySelectorAll(".csm-dropdown-item")
               .forEach((opt) => opt.classList.remove("active"));
-            const amountOpt = discountTypeDd.querySelector('.csm-dropdown-item[data-value="amount"]');
+            const amountOpt = discountTypeDd.querySelector(
+              '.csm-dropdown-item[data-value="amount"]',
+            );
             if (amountOpt) amountOpt.classList.add("active");
           }
         }
@@ -1148,23 +1192,51 @@ const SaleModule = (() => {
       });
     });
 
-    // Aralash to'lov kiritmalari
+    // Aralash to'lov kiritmalari (Formatlash va Avtomatik hisoblash)
     ["pm-cash", "pm-card"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
+        // setupNumericInput ichida raqam o'zgarganda ishlaydi
         setupNumericInput(el, (num) => {
           const key = id.replace("pm-", "");
-          cart.paymentDetails[key] = num;
-          // Aralash jami ko'rsatkichini yangilash
-          const totalEl = document.getElementById("pm-mixed-total");
+          const otherKey = key === "cash" ? "card" : "cash";
+          const otherEl = document.getElementById(`pm-${otherKey}`);
+
           const { total } = getCartTotals();
-          const mixedSum =
-            cart.paymentDetails.cash +
-            cart.paymentDetails.card;
+
+          // 1. Joriy qiymatni saqlash
+          cart.paymentDetails[key] = num;
+
+          // 2. Qoldiqni hisoblash
+          let remainder = total - num;
+          if (remainder < 0) remainder = 0;
+          cart.paymentDetails[otherKey] = remainder;
+
+          // 3. Ikkinchi inputni formatlab yangilash
+          if (otherEl) {
+            // toLocaleString() bo'shliqlarni qo'shib beradi
+            otherEl.value =
+              remainder > 0 ? remainder.toLocaleString("fr-FR") : "";
+          }
+
+          // 4. Jami indikatorini yangilash
+          const totalEl = document.getElementById("pm-mixed-total");
+          const mixedSum = cart.paymentDetails.cash + cart.paymentDetails.card;
+
           if (totalEl) {
-            totalEl.textContent = formatNum(mixedSum) + " so'm";
+            totalEl.textContent = mixedSum.toLocaleString("fr-FR") + " so'm";
             totalEl.className =
               Math.abs(mixedSum - total) < 0.01 ? "pm-green" : "pm-red";
+          }
+        });
+
+        // INPUT FORMATLASH: Foydalanuvchi yozayotgan maydonni ham chiroyli qilish
+        el.addEventListener("input", (e) => {
+          // Faqat raqamlarni olamiz
+          let val = e.target.value.replace(/\D/g, "");
+          if (val) {
+            // Har 3 xonadan keyin bo'shliq qo'shish
+            e.target.value = Number(val).toLocaleString("fr-FR");
           }
         });
       }
@@ -1203,13 +1275,11 @@ const SaleModule = (() => {
 
     // Aralash to'lovni tekshirish
     if (cart.selectedPaymentMethod === "mixed") {
-      const mixedSum =
-        cart.paymentDetails.cash +
-        cart.paymentDetails.card;
+      const mixedSum = cart.paymentDetails.cash + cart.paymentDetails.card;
       if (Math.abs(mixedSum - total) > 0.01) {
         showToast(
           `To'lov summasi noto'g'ri! Kerak: ${total.toLocaleString()} so'm, kiritilgan: ${mixedSum.toLocaleString()} so'm`,
-          "error"
+          "error",
         );
         return;
       }
@@ -1265,7 +1335,7 @@ const SaleModule = (() => {
       if (wasLinked) {
         // Tahrirlash rejimi — savatni yangilangan order bilan qayta yuklash
         const updatedSale = result.data.sale;
-        cart.items = (updatedSale.items || []).map(item => ({
+        cart.items = (updatedSale.items || []).map((item) => ({
           id: item.product?._id || item.product,
           productId: item.product?._id || item.product,
           name: item.productName || item.product?.name || "Noma'lum",
@@ -1277,14 +1347,20 @@ const SaleModule = (() => {
         closePaymentModal();
         renderCart();
         renderCartTabs();
-        showToast(`Buyurtma #${updatedSale.saleNumber || ""} saqlandi!`, "success");
+        showToast(
+          `Buyurtma #${updatedSale.saleNumber || ""} saqlandi!`,
+          "success",
+        );
       } else {
         // Yangi sotuv — savatni tozalash
         carts[activeCartIndex] = createEmptyCart(activeCartIndex);
         closePaymentModal();
         renderCart();
         renderCartTabs();
-        showToast(`Sotuv muvaffaqiyatli! Raqam: ${result.data.sale?.saleNumber || ""}`, "success");
+        showToast(
+          `Sotuv muvaffaqiyatli! Raqam: ${result.data.sale?.saleNumber || ""}`,
+          "success",
+        );
       }
 
       fetchProducts(); // Qoldiqni yangilash
@@ -1380,7 +1456,7 @@ const SaleModule = (() => {
         if (cart.items.length === 0) return;
         const confirmed = await showCustomConfirm(
           "Savatchadagi barcha mahsulotlar o'chiriladi. Davom etasizmi?",
-          "Savatni tozalash"
+          "Savatni tozalash",
         );
         if (!confirmed) return;
         cart.items = [];
@@ -1397,7 +1473,7 @@ const SaleModule = (() => {
         }
         const confirmed = await showCustomConfirm(
           `"Savdo ${activeCartIndex + 1}" ni o'chirishni xohlaysizmi?`,
-          "Savdoni o'chirish"
+          "Savdoni o'chirish",
         );
         if (!confirmed) return;
         carts.splice(activeCartIndex, 1);
@@ -1451,8 +1527,15 @@ const SaleModule = (() => {
   // ---- Sotuv Tarixi ----
   let historyPage = 1;
   let historyLoading = false;
-  let historyFilters = { search: "", startDate: "", endDate: "", paymentType: "", status: "", waiter: "" };
-  let waitersList = [];
+  let historyFilters = {
+    search: "",
+    startDate: "",
+    endDate: "",
+    paymentType: "",
+    status: "",
+    seller: "",
+  };
+  let sellersList = [];
 
   async function fetchSaleHistory(page = 1) {
     if (historyLoading) return;
@@ -1472,41 +1555,60 @@ const SaleModule = (() => {
     // Pagination tugmalarini disable qilish
     const paginationEl = document.getElementById("history-pagination");
     if (paginationEl) {
-      paginationEl.querySelectorAll(".hp-btn").forEach(btn => { btn.disabled = true; btn.classList.add("hp-disabled"); });
+      paginationEl.querySelectorAll(".hp-btn").forEach((btn) => {
+        btn.disabled = true;
+        btn.classList.add("hp-disabled");
+      });
     }
 
     try {
       const params = new URLSearchParams({ page, limit: 20 });
       if (currentBranch?._id) params.set("branch", currentBranch._id);
       if (historyFilters.search) params.set("search", historyFilters.search);
-      if (historyFilters.startDate) params.set("startDate", historyFilters.startDate);
+      if (historyFilters.startDate)
+        params.set("startDate", historyFilters.startDate);
       if (historyFilters.endDate) params.set("endDate", historyFilters.endDate);
-      if (historyFilters.paymentType) params.set("paymentType", historyFilters.paymentType);
+      if (historyFilters.paymentType)
+        params.set("paymentType", historyFilters.paymentType);
       if (historyFilters.status) params.set("status", historyFilters.status);
-      if (historyFilters.waiter) params.set("waiter", historyFilters.waiter);
+      if (historyFilters.seller) params.set("seller", historyFilters.seller);
 
-      const res = await fetch(`${getServerUrl()}/api/sales?${params}`, { headers: getApiHeaders() });
+      const res = await fetch(`${getServerUrl()}/api/sales?${params}`, {
+        headers: getApiHeaders(),
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Xato");
 
       historyPage = page;
 
       // Bugungi savdo summasi uchun alohida so'rov (filtrsiz)
-      const todayStr = new Date().toISOString().split("T")[0];
-      const todayParams = new URLSearchParams({ page: 1, limit: 1, startDate: todayStr, endDate: todayStr });
+      const todayStr = getLocalDateKey();
+      const todayParams = new URLSearchParams({
+        page: 1,
+        limit: 1,
+        startDate: todayStr,
+        endDate: todayStr,
+      });
       if (currentBranch?._id) todayParams.set("branch", currentBranch._id);
-      const todayRes = await fetch(`${getServerUrl()}/api/sales?${todayParams}`, { headers: getApiHeaders() });
+      const todayRes = await fetch(
+        `${getServerUrl()}/api/sales?${todayParams}`,
+        { headers: getApiHeaders() },
+      );
       const todayData = await todayRes.json();
       const todaySales = todayData?.statistics?.totalAmount || 0;
 
       renderHistoryStats(data.statistics, todaySales);
       renderHistoryList(data.sales);
-      renderHistoryPagination(data.currentPage, data.totalPages, data.totalItems);
+      renderHistoryPagination(
+        data.currentPage,
+        data.totalPages,
+        data.totalItems,
+      );
 
-      // Bugungi mahsulotlar jadvali va ofitsiant statistikasi (faqat birinchi sahifada)
+      // Bugungi mahsulotlar jadvali va sotuvchi statistikasi (faqat birinchi sahifada)
       if (page === 1) {
         fetchTodayProducts();
-        fetchWaiterStats();
+        fetchSellerStats();
       }
     } catch (err) {
       console.error("Tarix yuklashda xato:", err);
@@ -1557,23 +1659,41 @@ const SaleModule = (() => {
     }
 
     const paymentLabels = { cash: "Naqd", card: "Karta", mixed: "Aralash" };
-    const statusLabels = { completed: "Tugallangan", cancelled: "Bekor qilingan", refunded: "Qaytarilgan" };
-    const statusClasses = { completed: "hl-status-ok", cancelled: "hl-status-cancel", refunded: "hl-status-cancel" };
+    const statusLabels = {
+      completed: "Tugallangan",
+      cancelled: "Bekor qilingan",
+      refunded: "Qaytarilgan",
+    };
+    const statusClasses = {
+      completed: "hl-status-ok",
+      cancelled: "hl-status-cancel",
+      refunded: "hl-status-cancel",
+    };
 
-    el.innerHTML = sales.map(sale => {
-      const date = new Date(sale.saleDate || sale.createdAt);
-      const dateStr = date.toLocaleDateString("uz-UZ", { day: "2-digit", month: "2-digit", year: "numeric" });
-      const timeStr = date.toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" });
-      const waiterName = sale.waiter?.fullName || sale.seller?.fullName || "";
-      const waiterBadge = waiterName ? `<span class="hl-badge hl-badge-waiter"><span class="material-icons">person</span>${waiterName}</span>` : "";
+    el.innerHTML = sales
+      .map((sale) => {
+        const date = new Date(sale.saleDate || sale.createdAt);
+        const dateStr = date.toLocaleDateString("uz-UZ", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+        });
+        const timeStr = date.toLocaleTimeString("uz-UZ", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        const sellerName = sale.seller?.fullName || "";
+        const sellerBadge = sellerName
+          ? `<span class="hl-badge hl-badge-seller"><span class="material-icons">person</span>${sellerName}</span>`
+          : "";
 
-      return `
+        return `
         <div class="history-item" data-sale-id="${sale._id}">
           <div class="hi-left">
             <div class="hi-number">${sale.saleNumber}</div>
             <div class="hi-meta">
               <span class="hi-date"><span class="material-icons">schedule</span>${dateStr} ${timeStr}</span>
-              ${waiterBadge}
+              ${sellerBadge}
               <span class="hl-badge hl-badge-payment"><span class="material-icons">${sale.paymentType === "cash" ? "payments" : sale.paymentType === "card" ? "credit_card" : "account_balance_wallet"}</span>${paymentLabels[sale.paymentType] || "To'lov"}</span>
             </div>
           </div>
@@ -1585,26 +1705,35 @@ const SaleModule = (() => {
             <button class="hi-print-btn" data-sale-id="${sale._id}" title="Chek chiqarish">
               <span class="material-icons">print</span>
             </button>
-            ${sale.status !== "cancelled" ? `
+            ${
+              sale.status !== "cancelled"
+                ? `
               <button class="hi-cancel-btn" data-sale-id="${sale._id}" data-sale-number="${sale.saleNumber}" data-sale-total="${sale.total}" title="Bekor qilish">
                 <span class="material-icons">delete</span>
               </button>
-            ` : ""}
+            `
+                : ""
+            }
           </div>
         </div>
       `;
-    }).join("");
+      })
+      .join("");
 
     // Click handlers — row click opens detail
-    el.querySelectorAll(".history-item").forEach(item => {
+    el.querySelectorAll(".history-item").forEach((item) => {
       item.addEventListener("click", (e) => {
-        if (e.target.closest(".hi-print-btn") || e.target.closest(".hi-cancel-btn")) return;
+        if (
+          e.target.closest(".hi-print-btn") ||
+          e.target.closest(".hi-cancel-btn")
+        )
+          return;
         openSaleDetail(item.dataset.saleId);
       });
     });
 
     // Print button handlers
-    el.querySelectorAll(".hi-print-btn").forEach(btn => {
+    el.querySelectorAll(".hi-print-btn").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         printSaleCheck(btn.dataset.saleId);
@@ -1612,10 +1741,14 @@ const SaleModule = (() => {
     });
 
     // Cancel button handlers
-    el.querySelectorAll(".hi-cancel-btn").forEach(btn => {
+    el.querySelectorAll(".hi-cancel-btn").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
-        openCancelConfirm(btn.dataset.saleId, btn.dataset.saleNumber, parseFloat(btn.dataset.saleTotal));
+        openCancelConfirm(
+          btn.dataset.saleId,
+          btn.dataset.saleNumber,
+          parseFloat(btn.dataset.saleTotal),
+        );
       });
     });
   }
@@ -1623,7 +1756,11 @@ const SaleModule = (() => {
   function renderHistoryPagination(current, totalPages, totalItems) {
     const el = document.getElementById("history-pagination");
     if (!el || totalPages <= 1) {
-      if (el) el.innerHTML = totalItems > 0 ? `<span class="hp-info">${totalItems} ta sotuv</span>` : "";
+      if (el)
+        el.innerHTML =
+          totalItems > 0
+            ? `<span class="hp-info">${totalItems} ta sotuv</span>`
+            : "";
       return;
     }
 
@@ -1641,7 +1778,11 @@ const SaleModule = (() => {
     let pages = [];
     pages.push(1);
     if (current > 3) pages.push("...");
-    for (let i = Math.max(2, current - 1); i <= Math.min(totalPages - 1, current + 1); i++) {
+    for (
+      let i = Math.max(2, current - 1);
+      i <= Math.min(totalPages - 1, current + 1);
+      i++
+    ) {
       pages.push(i);
     }
     if (current < totalPages - 2) pages.push("...");
@@ -1661,9 +1802,13 @@ const SaleModule = (() => {
 
     el.innerHTML = `<span class="hp-info">${from}–${to} / ${formatNum(totalItems)}</span><div class="hp-buttons">${btns}</div>`;
 
-    el.querySelectorAll(".hp-btn:not([disabled]):not(.hp-active)").forEach(btn => {
-      btn.addEventListener("click", () => fetchSaleHistory(parseInt(btn.dataset.page)));
-    });
+    el.querySelectorAll(".hp-btn:not([disabled]):not(.hp-active)").forEach(
+      (btn) => {
+        btn.addEventListener("click", () =>
+          fetchSaleHistory(parseInt(btn.dataset.page)),
+        );
+      },
+    );
   }
 
   async function openSaleDetail(saleId) {
@@ -1676,25 +1821,41 @@ const SaleModule = (() => {
     modal.style.display = "flex";
 
     try {
-      const res = await fetch(`${getServerUrl()}/api/sales/${saleId}`, { headers: getApiHeaders() });
+      const res = await fetch(`${getServerUrl()}/api/sales/${saleId}`, {
+        headers: getApiHeaders(),
+      });
       const sale = await res.json();
       if (!res.ok) throw new Error(sale.message || "Xato");
 
       if (title) title.textContent = `Sotuv #${sale.saleNumber}`;
 
       const date = new Date(sale.saleDate || sale.createdAt);
-      const dateStr = date.toLocaleDateString("uz-UZ", { day: "2-digit", month: "2-digit", year: "numeric" });
-      const timeStr = date.toLocaleTimeString("uz-UZ", { hour: "2-digit", minute: "2-digit" });
+      const dateStr = date.toLocaleDateString("uz-UZ", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
+      const timeStr = date.toLocaleTimeString("uz-UZ", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
 
       const paymentLabels = { cash: "Naqd", card: "Karta", mixed: "Aralash" };
-      const statusLabels = { completed: "Tugallangan", cancelled: "Bekor qilingan", refunded: "Qaytarilgan" };
-      const detailStatusClasses = { completed: "hl-status-ok", cancelled: "hl-status-cancel", refunded: "hl-status-cancel" };
+      const statusLabels = {
+        completed: "Tugallangan",
+        cancelled: "Bekor qilingan",
+        refunded: "Qaytarilgan",
+      };
+      const detailStatusClasses = {
+        completed: "hl-status-ok",
+        cancelled: "hl-status-cancel",
+        refunded: "hl-status-cancel",
+      };
 
       body.innerHTML = `
         <div class="sd-section">
           <div class="sd-row"><span class="sd-label">Sana:</span><span>${dateStr} ${timeStr}</span></div>
           <div class="sd-row"><span class="sd-label">Sotuvchi:</span><span>${sale.seller?.fullName || "—"}</span></div>
-          ${sale.waiter ? `<div class="sd-row"><span class="sd-label">Ofitsiant:</span><span>${sale.waiter.fullName || "—"}</span></div>` : ""}
           <div class="sd-row"><span class="sd-label">Filial:</span><span>${sale.branch?.name || "—"}</span></div>
           <div class="sd-row"><span class="sd-label">Holat:</span><span class="hl-status ${detailStatusClasses[sale.status] || ""}">${statusLabels[sale.status] || sale.status}</span></div>
         </div>
@@ -1702,7 +1863,9 @@ const SaleModule = (() => {
         <div class="sd-section">
           <div class="sd-section-title">Mahsulotlar</div>
           <div class="sd-items">
-            ${sale.items.map(item => `
+            ${sale.items
+              .map(
+                (item) => `
               <div class="sd-item">
                 <div class="sd-item-name">${item.productName || item.product?.name || "—"}</div>
                 <div class="sd-item-detail">
@@ -1710,7 +1873,9 @@ const SaleModule = (() => {
                   <span class="sd-item-total">${formatNum(Math.round(item.totalPrice))} so'm</span>
                 </div>
               </div>
-            `).join("")}
+            `,
+              )
+              .join("")}
           </div>
         </div>
 
@@ -1723,12 +1888,16 @@ const SaleModule = (() => {
 
         <div class="sd-section">
           <div class="sd-row"><span class="sd-label">To'lov:</span><span>${paymentLabels[sale.paymentType] || "To'lov"}</span></div>
-          ${sale.paymentType === "mixed" && sale.paymentDetails ? `
+          ${
+            sale.paymentType === "mixed" && sale.paymentDetails
+              ? `
             <div class="sd-mixed">
               ${sale.paymentDetails.cash ? `<div class="sd-row"><span>Naqd:</span><span>${formatNum(Math.round(sale.paymentDetails.cash))} so'm</span></div>` : ""}
               ${sale.paymentDetails.card ? `<div class="sd-row"><span>Karta:</span><span>${formatNum(Math.round(sale.paymentDetails.card))} so'm</span></div>` : ""}
             </div>
-          ` : ""}
+          `
+              : ""
+          }
         </div>
 
         ${sale.notes ? `<div class="sd-section"><div class="sd-label">Izoh:</div><div class="sd-notes">${sale.notes}</div></div>` : ""}
@@ -1737,20 +1906,34 @@ const SaleModule = (() => {
           <button class="btn btn-primary btn-block sd-print-btn" data-sale-id="${sale._id}">
             <span class="material-icons">print</span>Chek chiqarish
           </button>
-          ${sale.status !== "cancelled" ? `
+          ${
+            sale.status !== "cancelled"
+              ? `
             <button class="btn btn-danger-outline btn-block sd-cancel-btn" data-sale-id="${sale._id}" data-sale-number="${sale.saleNumber}" data-sale-total="${sale.total}">
               <span class="material-icons">delete</span>Bekor qilish
             </button>
-          ` : ""}
+          `
+              : ""
+          }
         </div>
       `;
 
       // Action button handlers
       const printBtn = body.querySelector(".sd-print-btn");
-      if (printBtn) printBtn.addEventListener("click", () => printSaleCheck(printBtn.dataset.saleId));
+      if (printBtn)
+        printBtn.addEventListener("click", () =>
+          printSaleCheck(printBtn.dataset.saleId),
+        );
 
       const cancelBtn = body.querySelector(".sd-cancel-btn");
-      if (cancelBtn) cancelBtn.addEventListener("click", () => openCancelConfirm(cancelBtn.dataset.saleId, cancelBtn.dataset.saleNumber, parseFloat(cancelBtn.dataset.saleTotal)));
+      if (cancelBtn)
+        cancelBtn.addEventListener("click", () =>
+          openCancelConfirm(
+            cancelBtn.dataset.saleId,
+            cancelBtn.dataset.saleNumber,
+            parseFloat(cancelBtn.dataset.saleTotal),
+          ),
+        );
     } catch (err) {
       body.innerHTML = `<div class="history-empty"><span class="material-icons">error_outline</span><span>${err.message}</span></div>`;
     }
@@ -1768,7 +1951,7 @@ const SaleModule = (() => {
     try {
       // Filter date ishlatish, aks holda bugungi sana
       const hasDateFilter = historyFilters.startDate || historyFilters.endDate;
-      const todayStr = new Date().toISOString().split("T")[0];
+      const todayStr = getLocalDateKey();
       const startDate = historyFilters.startDate || todayStr;
       const endDate = historyFilters.endDate || todayStr;
 
@@ -1783,7 +1966,9 @@ const SaleModule = (() => {
           : "Bugungi sotilgan mahsulotlar";
       }
 
-      const res = await fetch(`${getServerUrl()}/api/sales?${params}`, { headers: getApiHeaders() });
+      const res = await fetch(`${getServerUrl()}/api/sales?${params}`, {
+        headers: getApiHeaders(),
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Xato");
 
@@ -1806,12 +1991,20 @@ const SaleModule = (() => {
             p.quantity += item.quantity;
             p.total += item.totalPrice;
           } else {
-            productMap.set(key, { name, unit, quantity: item.quantity, unitPrice: item.unitPrice, total: item.totalPrice });
+            productMap.set(key, {
+              name,
+              unit,
+              quantity: item.quantity,
+              unitPrice: item.unitPrice,
+              total: item.totalPrice,
+            });
           }
         }
       }
 
-      const products = Array.from(productMap.values()).sort((a, b) => b.total - a.total);
+      const products = Array.from(productMap.values()).sort(
+        (a, b) => b.total - a.total,
+      );
       const grandTotal = products.reduce((s, p) => s + p.total, 0);
 
       section.classList.remove("tp-hidden");
@@ -1821,14 +2014,18 @@ const SaleModule = (() => {
             <tr><th>Mahsulot</th><th>Soni</th><th>Narxi</th><th>Jami</th></tr>
           </thead>
           <tbody>
-            ${products.map(p => `
+            ${products
+              .map(
+                (p) => `
               <tr>
                 <td>${p.name}</td>
                 <td>${p.quantity} ${p.unit}</td>
                 <td>${formatNum(Math.round(p.unitPrice))}</td>
                 <td>${formatNum(Math.round(p.total))}</td>
               </tr>
-            `).join("")}
+            `,
+              )
+              .join("")}
           </tbody>
           <tfoot>
             <tr><td>Jami</td><td></td><td></td><td>${formatNum(Math.round(grandTotal))}</td></tr>
@@ -1841,36 +2038,46 @@ const SaleModule = (() => {
     }
   }
 
-  async function fetchWaitersList() {
+  async function fetchSellersList() {
     try {
-      const res = await fetch(`${getServerUrl()}/api/admin/workers`, { headers: getApiHeaders() });
+      const res = await fetch(`${getServerUrl()}/api/admin/workers`, {
+        headers: getApiHeaders(),
+      });
       const data = await res.json();
       if (!res.ok) return;
 
       const branchId = currentBranch?._id;
-      waitersList = (data.workers || data || []).filter(w => {
+      sellersList = (data.workers || data || []).filter((w) => {
         const wBranch = w.branch?._id || w.branch;
         return !branchId || wBranch === branchId;
       });
 
       // Dropdown ni yangilash
-      const dropdown = document.querySelector("#history-waiter-filter .cs-dropdown");
+      const dropdown = document.querySelector(
+        "#history-seller-filter .cs-dropdown",
+      );
       if (dropdown) {
-        dropdown.innerHTML = `<div class="cs-option cs-active" data-value="">Barchasi</div>` +
-          waitersList.map(w => `<div class="cs-option" data-value="${w._id}">${w.fullName || w.username || "—"}</div>`).join("");
+        dropdown.innerHTML =
+          `<div class="cs-option cs-active" data-value="">Barchasi</div>` +
+          sellersList
+            .map(
+              (w) =>
+                `<div class="cs-option" data-value="${w._id}">${w.fullName || w.username || "—"}</div>`,
+            )
+            .join("");
       }
     } catch (err) {
-      console.error("Ofitsiantlar ro'yxatini yuklashda xato:", err);
+      console.error("Sotuvchilar ro'yxatini yuklashda xato:", err);
     }
   }
 
-  async function fetchWaiterStats() {
-    const section = document.getElementById("waiter-stats-section");
-    const body = document.getElementById("waiter-stats-body");
+  async function fetchSellerStats() {
+    const section = document.getElementById("seller-stats-section");
+    const body = document.getElementById("seller-stats-body");
     if (!section || !body) return;
 
-    // Faqat ofitsiant tanlanganda ko'rsatish
-    if (!historyFilters.waiter) {
+    // Faqat sotuvchi tanlanganda ko'rsatish
+    if (!historyFilters.seller) {
       section.classList.add("tp-hidden");
       return;
     }
@@ -1879,27 +2086,35 @@ const SaleModule = (() => {
     body.innerHTML = `<div class="history-loading"><span class="material-icons spin">sync</span><span>Yuklanmoqda...</span></div>`;
 
     try {
-      const todayStr = new Date().toISOString().split("T")[0];
+      const todayStr = getLocalDateKey();
       const startDate = historyFilters.startDate || todayStr;
       const endDate = historyFilters.endDate || todayStr;
 
-      const params = new URLSearchParams({ startDate, endDate, limit: 500, status: "completed" });
+      const params = new URLSearchParams({
+        startDate,
+        endDate,
+        limit: 500,
+        status: "completed",
+      });
       if (currentBranch?._id) params.set("branch", currentBranch._id);
-      params.set("waiter", historyFilters.waiter);
+      params.set("seller", historyFilters.seller);
 
-      const res = await fetch(`${getServerUrl()}/api/sales?${params}`, { headers: getApiHeaders() });
+      const res = await fetch(`${getServerUrl()}/api/sales?${params}`, {
+        headers: getApiHeaders(),
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Xato");
 
       const sales = data.sales || [];
 
-      // Ofitsiant ismini topish
-      const waiter = waitersList.find(w => w._id === historyFilters.waiter);
-      const waiterName = waiter?.fullName || waiter?.username || "Ofitsiant";
+      // Sotuvchi ismini topish
+      const seller = sellersList.find((w) => w._id === historyFilters.seller);
+      const sellerName = seller?.fullName || seller?.username || "Sotuvchi";
 
       // Sarlavhani yangilash
       const headerText = section.querySelector(".tp-header span:nth-child(2)");
-      if (headerText) headerText.textContent = `${waiterName} — savdo statistikasi`;
+      if (headerText)
+        headerText.textContent = `${sellerName} — savdo statistikasi`;
 
       if (sales.length === 0) {
         body.innerHTML = `<div class="history-empty"><span class="material-icons">inbox</span><span>Yopilgan buyurtmalar topilmadi</span></div>`;
@@ -1911,11 +2126,11 @@ const SaleModule = (() => {
 
       for (const sale of sales) {
         grandTotal += sale.total || 0;
-        grandTax += sale.tax ? (sale.taxAmount || 0) : 0;
+        grandTax += sale.tax ? sale.taxAmount || 0 : 0;
       }
 
       body.innerHTML = `
-        <div class="waiter-summary">
+        <div class="seller-summary">
           <div class="ws-row">
             <span class="ws-label">Yopilgan buyurtmalar:</span>
             <span class="ws-value">${sales.length} ta</span>
@@ -1931,7 +2146,7 @@ const SaleModule = (() => {
         </div>
       `;
     } catch (err) {
-      console.error("Ofitsiant statistikasi xato:", err);
+      console.error("Sotuvchi statistikasi xato:", err);
       section.classList.add("tp-hidden");
     }
   }
@@ -1939,7 +2154,9 @@ const SaleModule = (() => {
   async function printSaleCheck(saleId) {
     try {
       showToast("Chek tayyorlanmoqda...", "info");
-      const res = await fetch(`${getServerUrl()}/api/sales/${saleId}`, { headers: getApiHeaders() });
+      const res = await fetch(`${getServerUrl()}/api/sales/${saleId}`, {
+        headers: getApiHeaders(),
+      });
       const sale = await res.json();
       if (!res.ok) throw new Error(sale.message || "Xato");
 
@@ -1962,7 +2179,8 @@ const SaleModule = (() => {
     const reasonInput = document.getElementById("cancel-reason-input");
     if (!modal) return;
 
-    if (info) info.innerHTML = `<strong>#${saleNumber}</strong> — ${formatNum(Math.round(total))} so'm`;
+    if (info)
+      info.innerHTML = `<strong>#${saleNumber}</strong> — ${formatNum(Math.round(total))} so'm`;
     if (reasonInput) reasonInput.value = "";
     modal.style.display = "flex";
   }
@@ -1970,16 +2188,25 @@ const SaleModule = (() => {
   async function cancelSale() {
     if (!_cancelSaleId) return;
 
-    const reason = (document.getElementById("cancel-reason-input")?.value || "").trim();
+    const reason = (
+      document.getElementById("cancel-reason-input")?.value || ""
+    ).trim();
     const confirmBtn = document.getElementById("cancel-confirm-yes");
-    if (confirmBtn) { confirmBtn.disabled = true; confirmBtn.innerHTML = '<span class="material-icons spin">sync</span>Bekor qilinmoqda...'; }
+    if (confirmBtn) {
+      confirmBtn.disabled = true;
+      confirmBtn.innerHTML =
+        '<span class="material-icons spin">sync</span>Bekor qilinmoqda...';
+    }
 
     try {
-      const res = await fetch(`${getServerUrl()}/api/sales/${_cancelSaleId}/cancel`, {
-        method: "POST",
-        headers: { ...getApiHeaders(), "Content-Type": "application/json" },
-        body: JSON.stringify({ reason }),
-      });
+      const res = await fetch(
+        `${getServerUrl()}/api/sales/${_cancelSaleId}/cancel`,
+        {
+          method: "POST",
+          headers: { ...getApiHeaders(), "Content-Type": "application/json" },
+          body: JSON.stringify({ reason }),
+        },
+      );
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Xato");
 
@@ -1991,7 +2218,11 @@ const SaleModule = (() => {
     } catch (err) {
       showToast("Bekor qilishda xato: " + err.message, "error");
     } finally {
-      if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.innerHTML = '<span class="material-icons">delete</span>Bekor qilish'; }
+      if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.innerHTML =
+          '<span class="material-icons">delete</span>Bekor qilish';
+      }
     }
   }
 
@@ -2010,20 +2241,44 @@ const SaleModule = (() => {
     }
 
     // Date filters — custom date picker
-    const monthNames = ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr"];
+    const monthNames = [
+      "Yanvar",
+      "Fevral",
+      "Mart",
+      "Aprel",
+      "May",
+      "Iyun",
+      "Iyul",
+      "Avgust",
+      "Sentabr",
+      "Oktabr",
+      "Noyabr",
+      "Dekabr",
+    ];
     const weekDays = ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"];
     const todayDate = new Date();
-    const todayStr = todayDate.toISOString().split("T")[0];
+    const todayStr = getLocalDateKey(todayDate);
     historyFilters.startDate = todayStr;
     historyFilters.endDate = todayStr;
 
     function formatDateLabel(val) {
       if (!val) return "Tanlang";
       const d = new Date(val + "T00:00:00");
-      return d.toLocaleDateString("uz-UZ", { day: "2-digit", month: "2-digit", year: "numeric" });
+      return d.toLocaleDateString("uz-UZ", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
     }
 
-    function initCustomDatePicker(wrapperId, labelId, calId, filterKey, getMinDate, getMaxDate) {
+    function initCustomDatePicker(
+      wrapperId,
+      labelId,
+      calId,
+      filterKey,
+      getMinDate,
+      getMaxDate,
+    ) {
       const wrap = document.getElementById(wrapperId);
       const label = document.getElementById(labelId);
       const calEl = document.getElementById(calId);
@@ -2054,7 +2309,8 @@ const SaleModule = (() => {
           const dateStr = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
           const isToday = dateStr === todayStr ? " cd-today" : "";
           const isSelected = dateStr === selectedDate ? " cd-selected" : "";
-          const isDisabled = (minDate && dateStr < minDate) || (maxDate && dateStr > maxDate);
+          const isDisabled =
+            (minDate && dateStr < minDate) || (maxDate && dateStr > maxDate);
           daysHtml += `<button class="cd-cal-day${isToday}${isSelected}${isDisabled ? " cd-disabled" : ""}" data-date="${dateStr}" ${isDisabled ? "disabled" : ""}>${d}</button>`;
         }
         // Next month leading days
@@ -2070,24 +2326,30 @@ const SaleModule = (() => {
             <span class="cd-cal-title">${monthNames[viewMonth]} ${viewYear}</span>
             <button class="cd-cal-nav" data-dir="1"><span class="material-icons">chevron_right</span></button>
           </div>
-          <div class="cd-cal-weekdays">${weekDays.map(w => `<span>${w}</span>`).join("")}</div>
+          <div class="cd-cal-weekdays">${weekDays.map((w) => `<span>${w}</span>`).join("")}</div>
           <div class="cd-cal-days">${daysHtml}</div>
         `;
 
         // Nav buttons
-        calEl.querySelectorAll(".cd-cal-nav").forEach(btn => {
+        calEl.querySelectorAll(".cd-cal-nav").forEach((btn) => {
           btn.addEventListener("click", (e) => {
             e.stopPropagation();
             const dir = parseInt(btn.dataset.dir);
             viewMonth += dir;
-            if (viewMonth < 0) { viewMonth = 11; viewYear--; }
-            if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+            if (viewMonth < 0) {
+              viewMonth = 11;
+              viewYear--;
+            }
+            if (viewMonth > 11) {
+              viewMonth = 0;
+              viewYear++;
+            }
             renderCalendar();
           });
         });
 
         // Day buttons
-        calEl.querySelectorAll(".cd-cal-day:not([disabled])").forEach(btn => {
+        calEl.querySelectorAll(".cd-cal-day:not([disabled])").forEach((btn) => {
           btn.addEventListener("click", (e) => {
             e.stopPropagation();
             selectedDate = btn.dataset.date;
@@ -2107,8 +2369,12 @@ const SaleModule = (() => {
       wrap.querySelector(".cd-display").addEventListener("click", (e) => {
         e.stopPropagation();
         // Close other pickers
-        document.querySelectorAll(".custom-date.cd-open").forEach(el => { if (el !== wrap) el.classList.remove("cd-open"); });
-        document.querySelectorAll(".custom-select.cs-open").forEach(el => el.classList.remove("cs-open"));
+        document.querySelectorAll(".custom-date.cd-open").forEach((el) => {
+          if (el !== wrap) el.classList.remove("cd-open");
+        });
+        document
+          .querySelectorAll(".custom-select.cs-open")
+          .forEach((el) => el.classList.remove("cs-open"));
         const opening = !wrap.classList.contains("cd-open");
         wrap.classList.toggle("cd-open");
         if (opening) {
@@ -2123,15 +2389,27 @@ const SaleModule = (() => {
       });
 
       // Close on outside click
-      document.addEventListener("click", () => wrap.classList.remove("cd-open"));
+      document.addEventListener("click", () =>
+        wrap.classList.remove("cd-open"),
+      );
       calEl.addEventListener("click", (e) => e.stopPropagation());
     }
 
-    initCustomDatePicker("history-date-start-wrap", "history-date-start-label", "history-date-start-cal", "startDate",
-      null, () => historyFilters.endDate || todayStr
+    initCustomDatePicker(
+      "history-date-start-wrap",
+      "history-date-start-label",
+      "history-date-start-cal",
+      "startDate",
+      null,
+      () => historyFilters.endDate || todayStr,
     );
-    initCustomDatePicker("history-date-end-wrap", "history-date-end-label", "history-date-end-cal", "endDate",
-      () => historyFilters.startDate || null, () => todayStr
+    initCustomDatePicker(
+      "history-date-end-wrap",
+      "history-date-end-label",
+      "history-date-end-cal",
+      "endDate",
+      () => historyFilters.startDate || null,
+      () => todayStr,
     );
 
     // Custom dropdown helper
@@ -2143,15 +2421,21 @@ const SaleModule = (() => {
 
       csSelected.addEventListener("click", (e) => {
         e.stopPropagation();
-        document.querySelectorAll(".custom-date.cd-open").forEach(d => d.classList.remove("cd-open"));
-        document.querySelectorAll(".custom-select.cs-open").forEach(s => { if (s !== el) s.classList.remove("cs-open"); });
+        document
+          .querySelectorAll(".custom-date.cd-open")
+          .forEach((d) => d.classList.remove("cd-open"));
+        document.querySelectorAll(".custom-select.cs-open").forEach((s) => {
+          if (s !== el) s.classList.remove("cs-open");
+        });
         el.classList.toggle("cs-open");
       });
 
-      el.querySelectorAll(".cs-option").forEach(opt => {
+      el.querySelectorAll(".cs-option").forEach((opt) => {
         opt.addEventListener("click", (e) => {
           e.stopPropagation();
-          el.querySelectorAll(".cs-option").forEach(o => o.classList.remove("cs-active"));
+          el.querySelectorAll(".cs-option").forEach((o) =>
+            o.classList.remove("cs-active"),
+          );
           opt.classList.add("cs-active");
           csLabel.textContent = opt.textContent;
           el.classList.remove("cs-open");
@@ -2166,9 +2450,9 @@ const SaleModule = (() => {
     initCustomSelect("history-payment-filter", "paymentType");
     initCustomSelect("history-status-filter", "status");
 
-    // Ofitsiantlar ro'yxatini yuklash va filterni ishga tushirish
-    fetchWaitersList().then(() => {
-      initCustomSelect("history-waiter-filter", "waiter");
+    // Sotuvchilar ro'yxatini yuklash va filterni ishga tushirish
+    fetchSellersList().then(() => {
+      initCustomSelect("history-seller-filter", "seller");
     });
 
     // Date preset dropdown
@@ -2188,15 +2472,17 @@ const SaleModule = (() => {
             start = end = todayStr;
             break;
           case "yesterday": {
-            const y = new Date(now); y.setDate(y.getDate() - 1);
-            start = end = y.toISOString().split("T")[0];
+            const y = new Date(now);
+            y.setDate(y.getDate() - 1);
+            start = end = getLocalDateKey(y);
             break;
           }
           case "week": {
             const day = now.getDay();
             const diff = day === 0 ? 6 : day - 1;
-            const mon = new Date(now); mon.setDate(mon.getDate() - diff);
-            start = mon.toISOString().split("T")[0];
+            const mon = new Date(now);
+            mon.setDate(mon.getDate() - diff);
+            start = getLocalDateKey(mon);
             end = todayStr;
             break;
           }
@@ -2209,7 +2495,11 @@ const SaleModule = (() => {
             return;
         }
         if (customRange) customRange.style.display = "none";
-        if (historyFilters.startDate === start && historyFilters.endDate === end) return;
+        if (
+          historyFilters.startDate === start &&
+          historyFilters.endDate === end
+        )
+          return;
         historyFilters.startDate = start;
         historyFilters.endDate = end;
         if (startLabel) startLabel.textContent = formatDateLabel(start);
@@ -2219,15 +2509,21 @@ const SaleModule = (() => {
 
       presetSelected.addEventListener("click", (e) => {
         e.stopPropagation();
-        document.querySelectorAll(".custom-date.cd-open").forEach(d => d.classList.remove("cd-open"));
-        document.querySelectorAll(".custom-select.cs-open").forEach(s => { if (s !== datePreset) s.classList.remove("cs-open"); });
+        document
+          .querySelectorAll(".custom-date.cd-open")
+          .forEach((d) => d.classList.remove("cd-open"));
+        document.querySelectorAll(".custom-select.cs-open").forEach((s) => {
+          if (s !== datePreset) s.classList.remove("cs-open");
+        });
         datePreset.classList.toggle("cs-open");
       });
 
-      datePreset.querySelectorAll(".cs-option").forEach(opt => {
+      datePreset.querySelectorAll(".cs-option").forEach((opt) => {
         opt.addEventListener("click", (e) => {
           e.stopPropagation();
-          datePreset.querySelectorAll(".cs-option").forEach(o => o.classList.remove("cs-active"));
+          datePreset
+            .querySelectorAll(".cs-option")
+            .forEach((o) => o.classList.remove("cs-active"));
           opt.classList.add("cs-active");
           presetLabel.textContent = opt.textContent;
           datePreset.classList.remove("cs-open");
@@ -2235,28 +2531,42 @@ const SaleModule = (() => {
         });
       });
 
-      document.addEventListener("click", () => datePreset.classList.remove("cs-open"));
+      document.addEventListener("click", () =>
+        datePreset.classList.remove("cs-open"),
+      );
     }
 
     // Detail modal close
     const detailClose = document.getElementById("sale-detail-close");
-    if (detailClose) detailClose.addEventListener("click", () => { document.getElementById("sale-detail-modal").style.display = "none"; });
+    if (detailClose)
+      detailClose.addEventListener("click", () => {
+        document.getElementById("sale-detail-modal").style.display = "none";
+      });
     const detailModal = document.getElementById("sale-detail-modal");
-    if (detailModal) detailModal.addEventListener("click", (e) => { if (e.target === detailModal) detailModal.style.display = "none"; });
+    if (detailModal)
+      detailModal.addEventListener("click", (e) => {
+        if (e.target === detailModal) detailModal.style.display = "none";
+      });
 
     // Cancel confirm modal
     const cancelModal = document.getElementById("cancel-confirm-modal");
     const cancelClose = document.getElementById("cancel-confirm-close");
     const cancelNo = document.getElementById("cancel-confirm-no");
     const cancelYes = document.getElementById("cancel-confirm-yes");
-    const closeCancelModal = () => { if (cancelModal) cancelModal.style.display = "none"; _cancelSaleId = null; };
+    const closeCancelModal = () => {
+      if (cancelModal) cancelModal.style.display = "none";
+      _cancelSaleId = null;
+    };
     if (cancelClose) cancelClose.addEventListener("click", closeCancelModal);
     if (cancelNo) cancelNo.addEventListener("click", closeCancelModal);
-    if (cancelModal) cancelModal.addEventListener("click", (e) => { if (e.target === cancelModal) closeCancelModal(); });
+    if (cancelModal)
+      cancelModal.addEventListener("click", (e) => {
+        if (e.target === cancelModal) closeCancelModal();
+      });
     if (cancelYes) cancelYes.addEventListener("click", cancelSale);
 
     // Tab switch listener — load history when Tarix tab is opened
-    document.querySelectorAll('.tab-btn').forEach(btn => {
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         if (btn.dataset.tab === "tarix") fetchSaleHistory(1);
       });
@@ -2276,7 +2586,9 @@ const SaleModule = (() => {
 
   // ---- Skeleton helpers ----
   function getOrdersSkeleton(count = 6) {
-    return Array(count).fill(`
+    return Array(count)
+      .fill(
+        `
       <div class="skeleton-order-card">
         <div class="skeleton-header">
           <div class="skeleton skeleton-line w60"></div>
@@ -2285,11 +2597,15 @@ const SaleModule = (() => {
         <div class="skeleton skeleton-line w80"></div>
         <div class="skeleton skeleton-line w40"></div>
       </div>
-    `).join("");
+    `,
+      )
+      .join("");
   }
 
   function getProductsSkeleton(count = 12) {
-    return `<div class="skeleton-product-grid">${Array(count).fill(`
+    return `<div class="skeleton-product-grid">${Array(count)
+      .fill(
+        `
       <div class="skeleton-product-card">
         <div class="skeleton skeleton-img"></div>
         <div class="skeleton-body">
@@ -2297,11 +2613,15 @@ const SaleModule = (() => {
           <div class="skeleton skeleton-line w50"></div>
         </div>
       </div>
-    `).join("")}</div>`;
+    `,
+      )
+      .join("")}</div>`;
   }
 
   function getHistorySkeleton(count = 6) {
-    return `<div class="skeleton-history-list">${Array(count).fill(`
+    return `<div class="skeleton-history-list">${Array(count)
+      .fill(
+        `
       <div class="skeleton-history-item">
         <div class="skeleton-left">
           <div class="skeleton skeleton-line w120"></div>
@@ -2312,11 +2632,15 @@ const SaleModule = (() => {
           <div class="skeleton skeleton-line w60"></div>
         </div>
       </div>
-    `).join("")}</div>`;
+    `,
+      )
+      .join("")}</div>`;
   }
 
   function getHistoryStatsSkeleton() {
-    return Array(3).fill(`
+    return Array(3)
+      .fill(
+        `
       <div class="skeleton-hs-card">
         <div class="skeleton skeleton-icon"></div>
         <div class="skeleton-info">
@@ -2324,7 +2648,9 @@ const SaleModule = (() => {
           <div class="skeleton skeleton-line w40"></div>
         </div>
       </div>
-    `).join("");
+    `,
+      )
+      .join("");
   }
 
   // ---- POS mode: active orders disabled ----
@@ -2350,17 +2676,20 @@ const SaleModule = (() => {
     }
 
     if (!orders.length) {
-      grid.innerHTML = '<div class="orders-empty"><span class="material-icons">inbox</span><p>Aktiv buyurtmalar yo\'q</p></div>';
+      grid.innerHTML =
+        '<div class="orders-empty"><span class="material-icons">inbox</span><p>Aktiv buyurtmalar yo\'q</p></div>';
       return;
     }
 
-    grid.innerHTML = orders.map(order => {
-      const statusBadge = order.status === "cancelled"
-        ? '<span class="poc-status-badge"><span class="material-icons">cancel</span>Bekor qilingan</span>'
-        : '<span class="poc-status-badge"><span class="material-icons">check_circle</span>Tugallangan</span>';
-      const itemCount = (order.items || []).length;
+    grid.innerHTML = orders
+      .map((order) => {
+        const statusBadge =
+          order.status === "cancelled"
+            ? '<span class="poc-status-badge"><span class="material-icons">cancel</span>Bekor qilingan</span>'
+            : '<span class="poc-status-badge"><span class="material-icons">check_circle</span>Tugallangan</span>';
+        const itemCount = (order.items || []).length;
 
-      return `
+        return `
         <div class="pending-order-card">
           <div class="poc-header">
             <span class="poc-number">${order.saleNumber}</span>
@@ -2378,29 +2707,29 @@ const SaleModule = (() => {
           </div>
         </div>
       `;
-    }).join("");
+      })
+      .join("");
 
     // "Yopish" tugma handler
-    grid.querySelectorAll(".oc-close-btn").forEach(btn => {
+    grid.querySelectorAll(".oc-close-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const saleId = btn.dataset.saleId;
-        const order = orders.find(o => o._id === saleId);
+        const order = orders.find((o) => o._id === saleId);
         openCloseSaleModal(order);
       });
     });
 
     // Order kartasiga click handler (faqat pending)
-    grid.querySelectorAll(".pending-order-card").forEach(card => {
+    grid.querySelectorAll(".pending-order-card").forEach((card) => {
       card.addEventListener("click", (e) => {
         // Tugmalarga bosilganda modal ochilmasin
         if (e.target.closest("button")) return;
         const saleId = card.querySelector("[data-sale-id]")?.dataset?.saleId;
-        const order = orders.find(o => o._id === saleId);
+        const order = orders.find((o) => o._id === saleId);
         if (order) openOrderEditModal(order);
       });
       card.style.cursor = "pointer";
     });
-
   }
 
   // ---- Buyurtma tahrirlash modali ----
@@ -2417,7 +2746,7 @@ const SaleModule = (() => {
     }
 
     // Tahrirlash uchun local items nusxasi
-    let editItems = (order.items || []).map(i => ({
+    let editItems = (order.items || []).map((i) => ({
       productId: i.product?._id || i.product,
       name: i.productName || i.product?.name || "",
       unitPrice: i.unitPrice || 0,
@@ -2446,7 +2775,9 @@ const SaleModule = (() => {
 
           <div class="oem-items">
             ${editItems.length === 0 ? '<div class="oem-empty">Mahsulotlar yo\'q</div>' : ""}
-            ${editItems.map((item, idx) => `
+            ${editItems
+              .map(
+                (item, idx) => `
               <div class="oem-item">
                 <span class="oem-item-name">${item.name}</span>
                 <div class="oem-item-controls">
@@ -2472,7 +2803,9 @@ const SaleModule = (() => {
                   <span class="material-icons">delete</span>
                 </button>
               </div>
-            `).join("")}
+            `,
+              )
+              .join("")}
           </div>
 
           <div class="oem-footer">
@@ -2495,14 +2828,16 @@ const SaleModule = (() => {
       });
 
       // Qty minus/plus
-      modal.querySelectorAll(".oem-qty-btn").forEach(btn => {
+      modal.querySelectorAll(".oem-qty-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           const idx = parseInt(btn.dataset.idx);
           const action = btn.dataset.action;
           const targetItem = editItems[idx];
           if (!targetItem) return;
 
-          if (Object.prototype.hasOwnProperty.call(targetItem, "manualAmount")) {
+          if (
+            Object.prototype.hasOwnProperty.call(targetItem, "manualAmount")
+          ) {
             delete targetItem.manualAmount;
           }
 
@@ -2517,13 +2852,18 @@ const SaleModule = (() => {
       });
 
       // Qty input
-      modal.querySelectorAll(".oem-qty-input").forEach(input => {
+      modal.querySelectorAll(".oem-qty-input").forEach((input) => {
         input.addEventListener("change", (e) => {
           const idx = parseInt(input.dataset.idx);
           const val = parseFloat(e.target.value);
           if (val > 0) {
             editItems[idx].quantity = roundQty2(val);
-            if (Object.prototype.hasOwnProperty.call(editItems[idx], "manualAmount")) {
+            if (
+              Object.prototype.hasOwnProperty.call(
+                editItems[idx],
+                "manualAmount",
+              )
+            ) {
               delete editItems[idx].manualAmount;
             }
           } else if (val <= 0) {
@@ -2534,14 +2874,16 @@ const SaleModule = (() => {
       });
 
       // Amount input
-      modal.querySelectorAll(".oem-amount-input").forEach(input => {
+      modal.querySelectorAll(".oem-amount-input").forEach((input) => {
         setupNumericInput(input, (num) => {
           const idx = parseInt(input.dataset.idx);
           const item = editItems[idx];
           if (!item) return;
           if (num > 0) {
             item.manualAmount = num;
-          } else if (Object.prototype.hasOwnProperty.call(item, "manualAmount")) {
+          } else if (
+            Object.prototype.hasOwnProperty.call(item, "manualAmount")
+          ) {
             delete item.manualAmount;
           }
         });
@@ -2557,7 +2899,9 @@ const SaleModule = (() => {
             if (Object.prototype.hasOwnProperty.call(item, "manualAmount")) {
               delete item.manualAmount;
             }
-            input.value = formatAmountInputValue(calcAmountFromQty(item.quantity, unitPrice));
+            input.value = formatAmountInputValue(
+              calcAmountFromQty(item.quantity, unitPrice),
+            );
             return;
           }
 
@@ -2567,7 +2911,9 @@ const SaleModule = (() => {
             if (Object.prototype.hasOwnProperty.call(item, "manualAmount")) {
               delete item.manualAmount;
             }
-            input.value = formatAmountInputValue(calcAmountFromQty(item.quantity, unitPrice));
+            input.value = formatAmountInputValue(
+              calcAmountFromQty(item.quantity, unitPrice),
+            );
             return;
           }
 
@@ -2577,7 +2923,7 @@ const SaleModule = (() => {
       });
 
       // Delete
-      modal.querySelectorAll(".oem-item-del").forEach(btn => {
+      modal.querySelectorAll(".oem-item-del").forEach((btn) => {
         btn.addEventListener("click", () => {
           const idx = parseInt(btn.dataset.idx);
           editItems.splice(idx, 1);
@@ -2590,23 +2936,39 @@ const SaleModule = (() => {
       const searchResults = document.getElementById("oem-search-results");
       searchInput.addEventListener("input", () => {
         const q = searchInput.value.toLowerCase().trim();
-        if (!q) { searchResults.innerHTML = ""; searchResults.style.display = "none"; return; }
-        const matches = products.filter(p => p.name.toLowerCase().includes(q)).slice(0, 8);
-        if (!matches.length) { searchResults.innerHTML = '<div class="oem-sr-empty">Topilmadi</div>'; searchResults.style.display = "block"; return; }
-        searchResults.innerHTML = matches.map(p => `
+        if (!q) {
+          searchResults.innerHTML = "";
+          searchResults.style.display = "none";
+          return;
+        }
+        const matches = products
+          .filter((p) => p.name.toLowerCase().includes(q))
+          .slice(0, 8);
+        if (!matches.length) {
+          searchResults.innerHTML = '<div class="oem-sr-empty">Topilmadi</div>';
+          searchResults.style.display = "block";
+          return;
+        }
+        searchResults.innerHTML = matches
+          .map(
+            (p) => `
           <div class="oem-sr-item" data-id="${p._id}" data-name="${p.name}" data-price="${p.salePrice}">
             <span>${p.name}</span>
             <span class="oem-sr-price">${formatNum(p.salePrice)} so'm</span>
           </div>
-        `).join("");
+        `,
+          )
+          .join("");
         searchResults.style.display = "block";
-        searchResults.querySelectorAll(".oem-sr-item").forEach(el => {
+        searchResults.querySelectorAll(".oem-sr-item").forEach((el) => {
           el.addEventListener("click", () => {
             const pid = el.dataset.id;
-            const existing = editItems.find(i => i.productId === pid);
+            const existing = editItems.find((i) => i.productId === pid);
             if (existing) {
               existing.quantity += 1;
-              if (Object.prototype.hasOwnProperty.call(existing, "manualAmount")) {
+              if (
+                Object.prototype.hasOwnProperty.call(existing, "manualAmount")
+              ) {
                 delete existing.manualAmount;
               }
             } else {
@@ -2626,54 +2988,71 @@ const SaleModule = (() => {
       });
 
       // Save
-      document.getElementById("oem-save").addEventListener("click", async () => {
-        const saveBtn = document.getElementById("oem-save");
-        if (editItems.length === 0) {
-          showToast("Kamida 1 ta mahsulot kerak!", "warning");
-          return;
-        }
-        saveBtn.disabled = true;
-        saveBtn.innerHTML = '<span class="material-icons spin">sync</span> Saqlanmoqda...';
-        try {
-          const res = await fetch(`${getServerUrl()}/api/sales/${order._id}/edit-items`, {
-            method: "PUT",
-            headers: getApiHeaders(),
-            body: JSON.stringify({
-              items: editItems.map(i => ({ productId: i.productId, quantity: i.quantity })),
-            }),
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            showToast(data.message || "Xato", "error");
-            saveBtn.disabled = false;
-            saveBtn.innerHTML = '<span class="material-icons">save</span> Saqlash';
-          } else {
-            showToast(`#${data.sale?.saleNumber || ""} saqlandi!`, "success");
-            modal.style.display = "none";
-            fetchPendingOrders();
-            fetchProducts();
+      document
+        .getElementById("oem-save")
+        .addEventListener("click", async () => {
+          const saveBtn = document.getElementById("oem-save");
+          if (editItems.length === 0) {
+            showToast("Kamida 1 ta mahsulot kerak!", "warning");
+            return;
           }
-        } catch (err) {
-          showToast("Xato: " + err.message, "error");
-          saveBtn.disabled = false;
-          saveBtn.innerHTML = '<span class="material-icons">save</span> Saqlash';
-        }
-      });
+          saveBtn.disabled = true;
+          saveBtn.innerHTML =
+            '<span class="material-icons spin">sync</span> Saqlanmoqda...';
+          try {
+            const res = await fetch(
+              `${getServerUrl()}/api/sales/${order._id}/edit-items`,
+              {
+                method: "PUT",
+                headers: getApiHeaders(),
+                body: JSON.stringify({
+                  items: editItems.map((i) => ({
+                    productId: i.productId,
+                    quantity: i.quantity,
+                  })),
+                }),
+              },
+            );
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data.message || "Xato", "error");
+              saveBtn.disabled = false;
+              saveBtn.innerHTML =
+                '<span class="material-icons">save</span> Saqlash';
+            } else {
+              showToast(`#${data.sale?.saleNumber || ""} saqlandi!`, "success");
+              modal.style.display = "none";
+              fetchPendingOrders();
+              fetchProducts();
+            }
+          } catch (err) {
+            showToast("Xato: " + err.message, "error");
+            saveBtn.disabled = false;
+            saveBtn.innerHTML =
+              '<span class="material-icons">save</span> Saqlash';
+          }
+        });
     }
 
     renderEditModal();
   }
 
   function openCloseSaleModal(order) {
-    if (!order) { showToast("Buyurtma topilmadi", "error"); return; }
+    if (!order) {
+      showToast("Buyurtma topilmadi", "error");
+      return;
+    }
     const modal = document.getElementById("close-sale-modal");
     const body = document.getElementById("close-sale-modal-body");
     const closeBtn = document.getElementById("close-sale-modal-close");
     if (!modal || !body) return;
 
-    const itemsRows = (order.items || []).map(i =>
-      `<div class="csm-info-row"><span>${i.productName || "Mahsulot"} × ${i.quantity}</span><span>${formatNum(i.totalPrice)} so'm</span></div>`
-    ).join("");
+    const itemsRows = (order.items || [])
+      .map(
+        (i) =>
+          `<div class="csm-info-row"><span>${i.productName || "Mahsulot"} × ${i.quantity}</span><span>${formatNum(i.totalPrice)} so'm</span></div>`,
+      )
+      .join("");
 
     let selectedMethod = "cash";
     const subtotal = order.subtotal || order.total;
@@ -2766,14 +3145,23 @@ const SaleModule = (() => {
 
     // Totalni qayta hisoblash funksiyasi
     function recalcTotal() {
-      const discountEnabled = document.getElementById("csm-discount-check")?.checked || false;
-      const discountVal = discountEnabled ? parseAmountInputValue(document.getElementById("csm-discount")?.value || 0) : 0;
-      const discountType = document.getElementById("csm-discount-type")?.value || "amount";
-      const taxEnabled = document.getElementById("csm-tax-check")?.checked || false;
-      const taxPct = parseFloat(document.getElementById("csm-tax-percent")?.value || 10);
+      const discountEnabled =
+        document.getElementById("csm-discount-check")?.checked || false;
+      const discountVal = discountEnabled
+        ? parseAmountInputValue(
+            document.getElementById("csm-discount")?.value || 0,
+          )
+        : 0;
+      const discountType =
+        document.getElementById("csm-discount-type")?.value || "amount";
+      const taxEnabled =
+        document.getElementById("csm-tax-check")?.checked || false;
+      const taxPct = parseFloat(
+        document.getElementById("csm-tax-percent")?.value || 10,
+      );
 
       let total = subtotal;
-      const taxAmt = taxEnabled ? Math.round(subtotal * taxPct / 100) : 0;
+      const taxAmt = taxEnabled ? Math.round((subtotal * taxPct) / 100) : 0;
       total += taxAmt;
       if (discountType === "percent") {
         total = total * (1 - discountVal / 100);
@@ -2815,7 +3203,7 @@ const SaleModule = (() => {
     }
 
     // Custom dropdown eventlar
-    body.querySelectorAll(".csm-dropdown").forEach(dd => {
+    body.querySelectorAll(".csm-dropdown").forEach((dd) => {
       const selected = dd.querySelector(".csm-dropdown-selected");
       const menu = dd.querySelector(".csm-dropdown-menu");
       const hiddenInput = dd.previousElementSibling;
@@ -2823,16 +3211,18 @@ const SaleModule = (() => {
       selected.addEventListener("click", (e) => {
         e.stopPropagation();
         // Boshqa ochiq dropdownlarni yopish
-        body.querySelectorAll(".csm-dropdown-menu.open").forEach(m => {
+        body.querySelectorAll(".csm-dropdown-menu.open").forEach((m) => {
           if (m !== menu) m.classList.remove("open");
         });
         menu.classList.toggle("open");
       });
 
-      dd.querySelectorAll(".csm-dropdown-item").forEach(item => {
+      dd.querySelectorAll(".csm-dropdown-item").forEach((item) => {
         item.addEventListener("click", (e) => {
           e.stopPropagation();
-          dd.querySelectorAll(".csm-dropdown-item").forEach(i => i.classList.remove("active"));
+          dd.querySelectorAll(".csm-dropdown-item").forEach((i) =>
+            i.classList.remove("active"),
+          );
           item.classList.add("active");
           selected.textContent = item.textContent;
           if (hiddenInput) hiddenInput.value = item.dataset.value;
@@ -2844,7 +3234,9 @@ const SaleModule = (() => {
 
     // Tashqariga bosganda dropdownni yopish
     document.addEventListener("click", () => {
-      body.querySelectorAll(".csm-dropdown-menu.open").forEach(m => m.classList.remove("open"));
+      body
+        .querySelectorAll(".csm-dropdown-menu.open")
+        .forEach((m) => m.classList.remove("open"));
     });
 
     let printCheck = true;
@@ -2853,87 +3245,125 @@ const SaleModule = (() => {
       printCheck = e.target.checked;
     });
 
-    body.querySelectorAll(".csm-method").forEach(el => {
+    body.querySelectorAll(".csm-method").forEach((el) => {
       el.addEventListener("click", () => {
-        body.querySelectorAll(".csm-method").forEach(m => m.classList.remove("active"));
+        body
+          .querySelectorAll(".csm-method")
+          .forEach((m) => m.classList.remove("active"));
         el.classList.add("active");
         selectedMethod = el.dataset.method;
         const mixedInputs = document.getElementById("csm-mixed-inputs");
-        if (mixedInputs) mixedInputs.style.display = selectedMethod === "mixed" ? "flex" : "none";
+        if (mixedInputs)
+          mixedInputs.style.display =
+            selectedMethod === "mixed" ? "flex" : "none";
       });
     });
 
     // Aralash to'lov inputlarini formatlash
-    ["csm-cash", "csm-card"].forEach(id => {
+    ["csm-cash", "csm-card"].forEach((id) => {
       const el = body.querySelector("#" + id);
       if (el) setupNumericInput(el, () => {});
     });
 
-    body.querySelector("#csm-confirm-btn").addEventListener("click", async () => {
-      const btn = body.querySelector("#csm-confirm-btn");
-      btn.disabled = true;
-      btn.innerHTML = '<span class="material-icons spin">sync</span> Saqlanmoqda...';
+    body
+      .querySelector("#csm-confirm-btn")
+      .addEventListener("click", async () => {
+        const btn = body.querySelector("#csm-confirm-btn");
+        btn.disabled = true;
+        btn.innerHTML =
+          '<span class="material-icons spin">sync</span> Saqlanmoqda...';
 
-      let paymentDetails = undefined;
-      if (selectedMethod === "mixed") {
-        paymentDetails = {
-          cash: parseAmountInputValue(document.getElementById("csm-cash")?.value || 0),
-          card: parseAmountInputValue(document.getElementById("csm-card")?.value || 0),
-        };
-        // Jami to'lovni hisoblash
-        const discountEnabledCheck = document.getElementById("csm-discount-check")?.checked || false;
-        const discountValCheck = discountEnabledCheck ? parseAmountInputValue(document.getElementById("csm-discount")?.value || 0) : 0;
-        const discountTypeCheck = document.getElementById("csm-discount-type")?.value || "amount";
-        const taxEnabledCheck = document.getElementById("csm-tax-check")?.checked || false;
-        const taxPctCheck = parseFloat(document.getElementById("csm-tax-percent")?.value || 10);
-        const taxAmtCheck = taxEnabledCheck ? Math.round(subtotal * taxPctCheck / 100) : 0;
-        let expectedTotal = subtotal + taxAmtCheck;
-        if (discountTypeCheck === "percent") {
-          expectedTotal = expectedTotal * (1 - discountValCheck / 100);
+        let paymentDetails = undefined;
+        if (selectedMethod === "mixed") {
+          paymentDetails = {
+            cash: parseAmountInputValue(
+              document.getElementById("csm-cash")?.value || 0,
+            ),
+            card: parseAmountInputValue(
+              document.getElementById("csm-card")?.value || 0,
+            ),
+          };
+          // Jami to'lovni hisoblash
+          const discountEnabledCheck =
+            document.getElementById("csm-discount-check")?.checked || false;
+          const discountValCheck = discountEnabledCheck
+            ? parseAmountInputValue(
+                document.getElementById("csm-discount")?.value || 0,
+              )
+            : 0;
+          const discountTypeCheck =
+            document.getElementById("csm-discount-type")?.value || "amount";
+          const taxEnabledCheck =
+            document.getElementById("csm-tax-check")?.checked || false;
+          const taxPctCheck = parseFloat(
+            document.getElementById("csm-tax-percent")?.value || 10,
+          );
+          const taxAmtCheck = taxEnabledCheck
+            ? Math.round((subtotal * taxPctCheck) / 100)
+            : 0;
+          let expectedTotal = subtotal + taxAmtCheck;
+          if (discountTypeCheck === "percent") {
+            expectedTotal = expectedTotal * (1 - discountValCheck / 100);
+          } else {
+            expectedTotal -= discountValCheck;
+          }
+          expectedTotal = Math.max(0, Math.round(expectedTotal));
+          const mixedSum = paymentDetails.cash + paymentDetails.card;
+          if (Math.abs(mixedSum - expectedTotal) > 1) {
+            showToast(
+              `To'lov summasi noto'g'ri! Kerak: ${formatNum(expectedTotal)} so'm, kiritilgan: ${formatNum(mixedSum)} so'm`,
+              "error",
+            );
+            btn.disabled = false;
+            btn.innerHTML =
+              '<span class="material-icons">check_circle</span>Yopish';
+            return;
+          }
+        }
+
+        const discountEnabled =
+          document.getElementById("csm-discount-check")?.checked || false;
+        const discountVal = discountEnabled
+          ? parseAmountInputValue(
+              document.getElementById("csm-discount")?.value || 0,
+            )
+          : 0;
+        const discountType =
+          document.getElementById("csm-discount-type")?.value || "amount";
+        const taxEnabled =
+          document.getElementById("csm-tax-check")?.checked || false;
+        const taxPct = parseFloat(
+          document.getElementById("csm-tax-percent")?.value || 10,
+        );
+        const taxAmt = taxEnabled ? Math.round((subtotal * taxPct) / 100) : 0;
+
+        const ok = await closeSale(order._id, selectedMethod, paymentDetails, {
+          discount: discountVal,
+          discountType,
+          tax: taxEnabled,
+          taxPercent: taxPct,
+          taxAmount: taxAmt,
+        });
+        if (ok) {
+          modal.style.display = "none";
+          fetchPendingOrders();
+          refreshHistoryIfActive();
+          if (printCheck && typeof sendToBackend === "function") {
+            sendToBackend({ type: "print-sale-check", payload: ok });
+          }
         } else {
-          expectedTotal -= discountValCheck;
-        }
-        expectedTotal = Math.max(0, Math.round(expectedTotal));
-        const mixedSum = paymentDetails.cash + paymentDetails.card;
-        if (Math.abs(mixedSum - expectedTotal) > 1) {
-          showToast(`To'lov summasi noto'g'ri! Kerak: ${formatNum(expectedTotal)} so'm, kiritilgan: ${formatNum(mixedSum)} so'm`, "error");
           btn.disabled = false;
-          btn.innerHTML = '<span class="material-icons">check_circle</span>Yopish';
-          return;
+          btn.innerHTML =
+            '<span class="material-icons">check_circle</span>Yopish';
         }
-      }
-
-      const discountEnabled = document.getElementById("csm-discount-check")?.checked || false;
-      const discountVal = discountEnabled ? parseAmountInputValue(document.getElementById("csm-discount")?.value || 0) : 0;
-      const discountType = document.getElementById("csm-discount-type")?.value || "amount";
-      const taxEnabled = document.getElementById("csm-tax-check")?.checked || false;
-      const taxPct = parseFloat(document.getElementById("csm-tax-percent")?.value || 10);
-      const taxAmt = taxEnabled ? Math.round(subtotal * taxPct / 100) : 0;
-
-      const ok = await closeSale(order._id, selectedMethod, paymentDetails, {
-        discount: discountVal,
-        discountType,
-        tax: taxEnabled,
-        taxPercent: taxPct,
-        taxAmount: taxAmt,
       });
-      if (ok) {
-        modal.style.display = "none";
-        fetchPendingOrders();
-        refreshHistoryIfActive();
-        if (printCheck && typeof sendToBackend === "function") {
-          sendToBackend({ type: "print-sale-check", payload: ok });
-        }
-      } else {
-        btn.disabled = false;
-        btn.innerHTML = '<span class="material-icons">check_circle</span>Yopish';
-      }
-    });
 
     if (closeBtn) {
       const newCloseBtn = closeBtn.cloneNode(true);
       closeBtn.parentNode.replaceChild(newCloseBtn, closeBtn);
-      newCloseBtn.addEventListener("click", () => { modal.style.display = "none"; });
+      newCloseBtn.addEventListener("click", () => {
+        modal.style.display = "none";
+      });
     }
     modal.style.display = "flex";
   }

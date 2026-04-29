@@ -41,11 +41,6 @@ let backendStatusEl;
 
 // Context menu va DevTools ni o'chirish
 document.addEventListener('contextmenu', (e) => e.preventDefault());
-document.addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.altKey || e.metaKey || e.key === 'F12') {
-    e.preventDefault();
-  }
-});
 
 // Ilovani ishga tushirish
 document.addEventListener("DOMContentLoaded", async () => {
