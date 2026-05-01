@@ -22,7 +22,8 @@
     "computer.*",
     "debug.log",
     "extensions.*",
-    "events.*"
+    "events.*",
+    "updater.*"
   ],
   "globalVariables": {
     "BACKEND_PORT": 45123

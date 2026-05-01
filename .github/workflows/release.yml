@@ -1,0 +1,105 @@
+name: Build & Release (Win / macOS / Linux)
+
+on:
+  push:
+    tags:
+      - 'v*'   # masalan: v1.0.1
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  # 1) Cross-platform build (bitta job — Neutralino allaqachon barcha binarlarni build qiladi)
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node.js o'rnatish
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Versiyani tag'dan olish
+        id: ver
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          echo "version=$TAG" >> $GITHUB_OUTPUT
+          echo "Tag versiya: $TAG"
+
+      - name: package.json va neutralino.config.json versiyasini yangilash
+        run: |
+          V="${{ steps.ver.outputs.version }}"
+          node -e "
+            const fs=require('fs');
+            for (const f of ['package.json','neutralino.config.json']) {
+              const j=JSON.parse(fs.readFileSync(f,'utf8'));
+              j.version='$V';
+              fs.writeFileSync(f, JSON.stringify(j,null,2));
+            }
+          "
+
+      - name: Bog'lamlarni o'rnatish (root)
+        run: npm install
+
+      - name: Backend bog'lamlarini o'rnatish
+        run: |
+          cd extensions/printer-backend
+          npm install --omit=dev
+
+      - name: Neutralino CLI binariesini yangilash
+        run: npx --yes @neutralinojs/neu update
+
+      - name: Build (barcha platformalar uchun)
+        run: npx --yes @neutralinojs/neu build --release
+
+      - name: resources.neu manifestini tayyorlash (auto-updater uchun)
+        run: |
+          V="${{ steps.ver.outputs.version }}"
+          cat > update-manifest.json <<EOF
+          {
+            "applicationId": "com.uflex.pos.printer",
+            "version": "$V",
+            "resourcesURL": "https://github.com/${{ github.repository }}/releases/download/v$V/resources.neu",
+            "data": {
+              "changelog": "v$V — yangilanish"
+            }
+          }
+          EOF
+          cp dist/uflex-pos-printer/resources.neu resources.neu
+
+      - name: Artefaktlarni arxivlash (Windows)
+        run: |
+          cd dist/uflex-pos-printer
+          zip -j ../../UFLEX-POS-Printer-Windows-x64.zip uflex-pos-printer-win_x64.exe resources.neu WebView2Loader.dll || \
+          zip -j ../../UFLEX-POS-Printer-Windows-x64.zip uflex-pos-printer-win_x64.exe resources.neu
+
+      - name: Artefaktlarni arxivlash (macOS)
+        run: |
+          cd dist/uflex-pos-printer
+          zip -j ../../UFLEX-POS-Printer-macOS-arm64.zip uflex-pos-printer-mac_arm64 resources.neu
+          zip -j ../../UFLEX-POS-Printer-macOS-x64.zip   uflex-pos-printer-mac_x64   resources.neu
+          zip -j ../../UFLEX-POS-Printer-macOS-universal.zip uflex-pos-printer-mac_universal resources.neu || true
+
+      - name: Artefaktlarni arxivlash (Linux)
+        run: |
+          cd dist/uflex-pos-printer
+          tar -czf ../../UFLEX-POS-Printer-Linux-x64.tar.gz uflex-pos-printer-linux_x64 resources.neu
+          tar -czf ../../UFLEX-POS-Printer-Linux-arm64.tar.gz uflex-pos-printer-linux_arm64 resources.neu || true
+
+      - name: GitHub Release yaratish va fayllarni yuklash
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: UFLEX POS Printer ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            UFLEX-POS-Printer-Windows-x64.zip
+            UFLEX-POS-Printer-macOS-arm64.zip
+            UFLEX-POS-Printer-macOS-x64.zip
+            UFLEX-POS-Printer-macOS-universal.zip
+            UFLEX-POS-Printer-Linux-x64.tar.gz
+            UFLEX-POS-Printer-Linux-arm64.tar.gz
+            resources.neu
+            update-manifest.json

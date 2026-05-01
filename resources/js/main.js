@@ -116,6 +116,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         try { Neutralino.app.exit(); } catch(e) { window.close(); }
       });
     } catch(e) {}
+
+    // 🔄 Auto-updater'ni ishga tushirish (online yangilanish)
+    try {
+      if (window.UflexUpdater) {
+        window.UflexUpdater.startAutoUpdater();
+        console.log("[Updater] Auto-updater ishga tushdi");
+      }
+    } catch (e) {
+      console.warn("Updater start error:", e);
+    }
   } catch (error) {
     console.error("Neutralino init error:", error);
   }
