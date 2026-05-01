@@ -7,13 +7,15 @@
     "start": "node main.js"
   },
   "dependencies": {
+    "cors": "^2.8.5",
     "escpos": "^3.0.0-alpha.6",
     "escpos-network": "^3.0.0-alpha.5",
+    "escpos-usb": "^3.0.0-alpha.4",
     "express": "^5.1.0",
-    "cors": "^2.8.5",
     "moment": "^2.30.1",
     "qrcode": "^1.5.4",
     "socket.io-client": "^4.6.1",
+    "usb": "^1.9.2",
     "ws": "^8.16.0"
   }
 }

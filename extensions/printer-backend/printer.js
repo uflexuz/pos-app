@@ -1,10 +1,29 @@
-const net = require("net");
 const escpos = require("escpos");
-escpos.Network = require("escpos-network");
+escpos.USB = require("escpos-usb");
 const settings = require("./settings");
 const moment = require("moment");
 const path = require("path");
 const fs = require("fs");
+
+// XP-80TC (Xprinter) — USB orqali ulanish
+// Agar bir nechta printer bo'lsa, bu yerda VID/PID ko'rsating.
+// XP80TC topilgan qurilma: VID=0x0483, PID=0x5743
+const XP80TC_VID = 0x0483;
+const XP80TC_PID = 0x5743;
+
+function findUsbDevice() {
+  // Avval aniq XP80TC ni qidirish
+  try {
+    return new escpos.USB(XP80TC_VID, XP80TC_PID);
+  } catch (e) {
+    // Topa olmasa, har qanday ulangan ESC/POS USB printerni qidirish
+    const list = escpos.USB.findPrinter();
+    if (!list || list.length === 0) {
+      throw new Error("USB printer topilmadi. Kabelni tekshiring.");
+    }
+    return new escpos.USB();
+  }
+}
 
 // Функция форматирования чисел
 function formatNumber(num) {
@@ -37,161 +56,95 @@ function formatLineSpaceBetween(leftText, rightText, totalWidth = 46) {
   return finalLeftText + " ".repeat(spacesNeeded) + finalRightText;
 }
 
-// Функция для печати логотипа
+// Функция для печати логотипа (agar sharp/getPixels mavjud bo'lsa). Aks holda hech narsa chop etmaydi.
 async function printLogo(printer) {
+  let sharp, getPixels;
   try {
-    const sharp = require("sharp");
-    const getPixels = require("get-pixels");
+    sharp = require("sharp");
+    getPixels = require("get-pixels");
+  } catch {
+    return; // sharp yo'q — logo ham, fallback matn ham chiqarmaymiz
+  }
 
-    // Path to logo
+  try {
     let logoPath = path.join(__dirname, "assets", "hadya_circle.png");
-
-    // Check in parent directory too
     if (!fs.existsSync(logoPath)) {
-      logoPath = path.join(
-        __dirname,
-        "..",
-        "..",
-        "resources",
-        "icons",
-        "hadya_circle.png",
-      );
+      logoPath = path.join(__dirname, "..", "..", "resources", "icons", "hadya_circle.png");
     }
+    if (!fs.existsSync(logoPath)) return;
 
-    console.log("Logo path:", logoPath);
-    console.log("File exists:", fs.existsSync(logoPath));
+    const imageBuffer = await sharp(logoPath)
+      .resize(200, null, { withoutEnlargement: true, kernel: sharp.kernel.mitchell, fastShrinkOnLoad: false })
+      .greyscale()
+      .gamma(1)
+      .normalise()
+      .sharpen({ sigma: 2 })
+      .threshold(180)
+      .png({ quality: 100, compressionLevel: 0, progressive: false, force: true })
+      .toBuffer();
 
-    if (fs.existsSync(logoPath)) {
-      console.log("Loading logo from:", logoPath);
+    const pixels = await new Promise((resolve, reject) => {
+      getPixels(imageBuffer, "image/png", (err, p) => (err ? reject(err) : resolve(p)));
+    });
 
-      try {
-        const imageBuffer = await sharp(logoPath)
-          .resize(200, null, {
-            withoutEnlargement: true,
-            kernel: sharp.kernel.mitchell,
-            fastShrinkOnLoad: false,
-          })
-          .greyscale()
-          .gamma(1)
-          .normalise()
-          .sharpen({ sigma: 2 })
-          .threshold(180)
-          .png({
-            quality: 100,
-            compressionLevel: 0,
-            progressive: false,
-            force: true,
-          })
-          .toBuffer();
-
-        console.log(
-          "Sharp processed image successfully, buffer size:",
-          imageBuffer.length,
-        );
-
-        const pixels = await new Promise((resolve, reject) => {
-          getPixels(imageBuffer, "image/png", (err, pixels) => {
-            if (err) {
-              reject(err);
-            } else {
-              resolve(pixels);
-            }
-          });
-        });
-
-        const Image = require("escpos/image");
-        const image = new Image(pixels);
-
-        try {
-          printer.align("ct");
-          try {
-            printer.raster(image, "dhdw");
-            console.log("Logo printed with raster double density");
-          } catch (rasterError) {
-            printer.image(image, "d24");
-            console.log("Logo printed with 24-dot density");
-          }
-          printer.text("");
-        } catch (printError) {
-          console.error("Error printing image:", printError.message);
-          printer.align("ct").style("b");
-          printer.text("UFLEX POS");
-        }
-      } catch (imageError) {
-        console.error("Error processing image:", imageError.message);
-        printer.align("ct").style("b");
-        printer.text("UFLEX POS");
-        printer.text("");
-      }
-    } else {
-      console.log("Logo file not found at:", logoPath);
-      printer.align("ct").style("b");
-      printer.text("UFLEX POS");
-      printer.text("");
+    const Image = require("escpos/image");
+    const image = new Image(pixels);
+    printer.align("ct");
+    try {
+      printer.raster(image, "dhdw");
+    } catch {
+      printer.image(image, "d24");
     }
-  } catch (error) {
-    console.error("Error loading logo:", error);
-    printer.align("ct").style("b");
-    printer.text("UFLEX POS");
     printer.text("");
+  } catch (error) {
+    console.error("Logo print skipped:", error.message);
   }
 }
 
-// Подключение к принтеру
+// USB orqali printerga ulanish
 function connectToPrinter() {
   return new Promise((resolve, reject) => {
     try {
-      const printerSettings = settings.getSettings();
-      const ip = printerSettings.printerIp;
+      const device = findUsbDevice();
+      console.log("Connecting to USB printer (XP-80TC)...");
 
-      if (!ip) {
-        return reject(new Error("IP-адрес принтера не указан в настройках"));
-      }
-
-      console.log(`Connecting to printer at: ${ip}:9100`);
-
-      const device = new escpos.Network(ip, 9100);
       const timeout = setTimeout(() => {
-        reject(new Error("Таймаут подключения к принтеру"));
+        reject(new Error("USB printer ulanish vaqti tugadi"));
       }, 10000);
 
       device.open(function (err) {
         clearTimeout(timeout);
         if (err) {
-          reject(new Error(`Ошибка подключения к принтеру: ${err.message}`));
+          reject(new Error(`USB printer ulanish xatosi: ${err.message}`));
         } else {
           resolve(device);
         }
       });
     } catch (error) {
-      reject(new Error(`Общая ошибка подключения: ${error.message}`));
+      reject(new Error(`USB printer xatosi: ${error.message}`));
     }
   });
 }
 
-// Тестирование подключения к принтеру (raw TCP — надёжнее escpos)
-function testConnection(ip) {
+// USB ulanishini tekshirish
+function testConnection() {
   return new Promise((resolve, reject) => {
-    const testIp = ip || settings.getSettings().printerIp;
-    if (!testIp) {
-      return reject(new Error("Printer IP kiritilmagan"));
+    try {
+      const device = findUsbDevice();
+      const timeout = setTimeout(() => {
+        try { device.close && device.close(); } catch (_) {}
+        reject(new Error("USB printer javob bermadi"));
+      }, 5000);
+
+      device.open((err) => {
+        clearTimeout(timeout);
+        try { device.close && device.close(() => {}); } catch (_) {}
+        if (err) reject(new Error(err.message || "USB ulanish xatosi"));
+        else resolve(true);
+      });
+    } catch (error) {
+      reject(error);
     }
-
-    let done = false;
-    const socket = new net.Socket();
-
-    const finish = (err) => {
-      if (done) return;
-      done = true;
-      socket.destroy();
-      if (err) reject(err);
-      else resolve(true);
-    };
-
-    socket.setTimeout(5000);
-    socket.connect(9100, testIp, () => finish(null));
-    socket.on("timeout", () => finish(new Error("Ulanish vaqti tugadi")));
-    socket.on("error", (err) => finish(err));
   });
 }
 
@@ -328,17 +281,6 @@ function printSaleCheck(data) {
 
       printer.drawLine();
       printer.align("ct");
-
-      printer.drawLine();
-      printer.align("ct");
-      printer.text("UFLEX POS");
-      printer.text("Savdo va xizmat ko'rsatish");
-      printer.text("RMK: +998 94 079 0101");
-      printer.text("Qizil ko'prik: +998 88 517 33 33");
-      printer.raw(Buffer.from([0x1b, 0x21, 0x01]));
-      printer.text("");
-      printer.text("IT xizmatlar va dasturiy ta'minot\n\n");
-      printer.raw(Buffer.from([0x1b, 0x21, 0x00]));
 
       // Звуковой сигнал
       printer.raw(Buffer.from([0x07]));

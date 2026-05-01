@@ -35,6 +35,7 @@ let minimizeBtn, maximizeBtn, closeBtn, refreshBtn, refreshBtnHeader;
 let testConnectionBtn, testSaleCheckBtn;
 let printerStatus, printerIpInput, savePrinterSettingsBtn;
 let socketUrlInput, saveSocketSettingsBtn, connectSocketBtn, socketStatus;
+let autoPrintToggle;
 let loginScreen, mainContent, loginForm;
 let userNameSpan, branchNameSpan, logoutBtn;
 let backendStatusEl;
@@ -61,6 +62,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   saveSocketSettingsBtn = document.getElementById("save-socket-settings");
   connectSocketBtn = document.getElementById("connect-socket");
   socketStatus = document.getElementById("socket-status");
+  autoPrintToggle = document.getElementById("auto-print-toggle");
 
   loginScreen = document.getElementById("login-screen");
   mainContent = document.getElementById("main-content");
@@ -309,6 +311,14 @@ function handleBackendMessage(message) {
         showToast(`Bekor qilindi: ${data.saleNumber || ""}`, "warning");
       } else {
         showToast(`Yangi sotuv: ${data.saleNumber || ""} — ${(data.total || 0).toLocaleString()} so'm`, "info");
+      }
+      break;
+
+    case "auto-print-result":
+      if (data.success) {
+        showToast(`Avtomatik chek: ${data.saleNumber || ""}`, "success");
+      } else {
+        showToast(`Avto-chek xatosi: ${data.error}`, "error");
       }
       break;
 
@@ -743,11 +753,11 @@ async function refreshUserData() {
 
 // Sozlamalar
 function updateSettingsUI() {
-  if (printerIpInput && currentSettings.printerIp) {
-    printerIpInput.value = currentSettings.printerIp;
-  }
   if (socketUrlInput && currentSettings.socketUrl) {
     socketUrlInput.value = currentSettings.socketUrl;
+  }
+  if (autoPrintToggle) {
+    autoPrintToggle.checked = currentSettings.autoPrint !== false;
   }
 }
 
@@ -755,14 +765,8 @@ function updateSettingsUI() {
 function testConnection(event) {
   if (event) event.preventDefault();
 
-  const ip = printerIpInput?.value.trim() || currentSettings.printerIp;
-  if (!ip) {
-    showToast("Printer IP kiriting", "warning");
-    return;
-  }
-
-  showToast("Ulanishni tekshirish...", "info");
-  sendToBackend({ type: "test-connection", payload: { ip } });
+  showToast("USB printer ulanishi tekshirilmoqda...", "info");
+  sendToBackend({ type: "test-connection", payload: {} });
 }
 
 function testSaleCheck(event) {
@@ -795,16 +799,8 @@ function testSaleCheck(event) {
 
 function savePrinterSettings(event) {
   if (event) event.preventDefault();
-
-  const ip = printerIpInput?.value.trim();
-  if (!ip) {
-    showToast("Printer IP kiriting", "warning");
-    return;
-  }
-
-  const newSettings = { ...currentSettings, printerIp: ip };
-  sendToBackend({ type: "save-settings", payload: newSettings });
-  currentSettings = newSettings;
+  // USB rejimida sozlash kerak emas
+  showToast("USB rejimida sozlash talab qilinmaydi", "info");
 }
 
 function saveSocketSettings(event) {
@@ -934,6 +930,19 @@ function setupEventListeners() {
   }
   if (connectSocketBtn) {
     connectSocketBtn.addEventListener("click", connectSocket);
+  }
+  if (autoPrintToggle) {
+    autoPrintToggle.addEventListener("change", (e) => {
+      const newSettings = { ...currentSettings, autoPrint: e.target.checked };
+      currentSettings = newSettings;
+      sendToBackend({ type: "save-settings", payload: newSettings });
+      showToast(
+        e.target.checked
+          ? "Avtomatik chek yoqildi"
+          : "Avtomatik chek o'chirildi",
+        "info",
+      );
+    });
   }
 
   // Tab navigatsiyasi

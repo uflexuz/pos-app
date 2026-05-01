@@ -6,6 +6,7 @@ const DEFAULT_SETTINGS = {
   printerIp: "192.168.123.100",
   socketUrl: "https://pos-system-uflex.up.railway.app",
   language: "uz",
+  autoPrint: true,
   user: null,
   branch: null,
   token: null,

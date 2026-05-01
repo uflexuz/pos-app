@@ -11,15 +11,18 @@
     "build": "npm run build:backend && npm run build:neu",
     "build:backend": "cd extensions/printer-backend && npm install --omit=dev && npm prune --omit=dev",
     "build:neu": "neu build",
-    "clean": "rm -rf dist",
+    "clean": "rimraf dist",
     "setup": "npm install && cd extensions/printer-backend && npm install && cd ../.. && neu update",
     "start": "npm run backend:start & neu run",
     "backend:start": "cd extensions/printer-backend && node main.js",
     "package": "npm run build && node scripts/create-installer.js",
-    "package:portable": "npm run build && node scripts/create-portable.js"
+    "package:portable": "npm run build && node scripts/create-portable.js",
+    "package:linux": "npm run build && node scripts/create-installer-linux.js",
+    "package:linux:portable": "npm run build && node scripts/create-portable-linux.js"
   },
   "devDependencies": {
     "@neutralinojs/neu": "^11.7.0",
-    "concurrently": "^8.2.2"
+    "concurrently": "^8.2.2",
+    "rimraf": "^5.0.5"
   }
 }

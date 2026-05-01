@@ -4421,3 +4421,313 @@ input::placeholder {
   height: 32px;
   border-radius: 8px;
 }
+
+/* USB ulanish info matni */
+.info-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--bg-secondary, #f5f5f5);
+  border: 1px solid var(--border-color, #e0e0e0);
+  border-radius: 6px;
+  color: var(--text-primary, #333);
+  font-size: 14px;
+}
+.info-text .material-icons {
+  color: var(--primary-color, #2196f3);
+}
+
+/* Toggle row (settings) */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--bg-secondary, #f5f5f5);
+  border: 1px solid var(--border-color, #e0e0e0);
+  border-radius: 8px;
+}
+.toggle-row-text {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.toggle-row-text .material-icons {
+  color: var(--primary-color, #2196f3);
+  font-size: 28px;
+}
+.toggle-row-title { font-weight: 600; font-size: 14px; }
+.toggle-row-desc { font-size: 12px; color: var(--text-secondary, #777); }
+
+/* iOS-style switch */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 50px;
+  height: 28px;
+  flex-shrink: 0;
+}
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch .slider {
+  position: absolute; cursor: pointer;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-color: #ccc;
+  transition: .25s;
+  border-radius: 28px;
+}
+.switch .slider::before {
+  position: absolute; content: "";
+  height: 22px; width: 22px; left: 3px; bottom: 3px;
+  background-color: #fff;
+  transition: .25s;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+.switch input:checked + .slider { background-color: #4caf50; }
+.switch input:checked + .slider::before { transform: translateX(22px); }
+
+/* ============================================================
+   SOZLAMALAR TAB — PROFESSIONAL DIZAYN
+   ============================================================ */
+
+/* Konteyner: scrollable, to'g'ri padding, kartochkalar orasi keng */
+#tab-sozlamalar.tab-content {
+  overflow: hidden; /* ichki container scroll qiladi */
+}
+
+#tab-sozlamalar .settings-container {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 24px 28px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  background: #f4f6f9;
+  scroll-behavior: smooth;
+}
+
+/* Custom scrollbar */
+#tab-sozlamalar .settings-container::-webkit-scrollbar { width: 8px; }
+#tab-sozlamalar .settings-container::-webkit-scrollbar-track { background: transparent; }
+#tab-sozlamalar .settings-container::-webkit-scrollbar-thumb {
+  background: #cdd5df;
+  border-radius: 8px;
+}
+#tab-sozlamalar .settings-container::-webkit-scrollbar-thumb:hover { background: #9aa5b4; }
+
+/* Karta */
+#tab-sozlamalar .card {
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.04),
+    0 4px 12px rgba(16, 24, 40, 0.06);
+  border: 1px solid #eef0f4;
+  overflow: visible; /* tugmalar kesilmasin */
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+#tab-sozlamalar .card:hover {
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.05),
+    0 8px 20px rgba(16, 24, 40, 0.08);
+}
+
+#tab-sozlamalar .card-header {
+  padding: 18px 22px;
+  border-bottom: 1px solid #f0f2f5;
+  background: transparent;
+  border-radius: 14px 14px 0 0;
+}
+
+#tab-sozlamalar .card-header h3 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+#tab-sozlamalar .card-header .material-icons {
+  font-size: 22px;
+}
+
+#tab-sozlamalar .card-content {
+  padding: 22px 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Form group ichidagi gap=18 ishlatilgani uchun pastki margin shart emas */
+#tab-sozlamalar .form-group {
+  margin-bottom: 0;
+}
+
+#tab-sozlamalar .form-group label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b7280;
+  margin-bottom: 8px;
+}
+
+#tab-sozlamalar input[type="text"],
+#tab-sozlamalar input[type="password"],
+#tab-sozlamalar input[type="tel"] {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  background: #f8fafc;
+  border: 1.5px solid #e5e9f0;
+}
+
+#tab-sozlamalar input[type="text"]:focus {
+  background: #fff;
+  border-color: var(--primary, #2196f3);
+  box-shadow: 0 0 0 3px rgba(33, 150, 243, 0.12);
+}
+
+/* Info-text (ulanish turi) */
+#tab-sozlamalar .info-text {
+  background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%);
+  border: 1px solid #dbeafe;
+  color: #1e3a8a;
+  padding: 14px 16px;
+  border-radius: 12px;
+  font-weight: 500;
+}
+#tab-sozlamalar .info-text .material-icons {
+  font-size: 22px;
+}
+
+/* Toggle row */
+#tab-sozlamalar .toggle-row {
+  background: #f8fafc;
+  border: 1px solid #eef0f4;
+  padding: 16px 18px;
+  border-radius: 12px;
+  transition: background 0.2s, border-color 0.2s;
+}
+#tab-sozlamalar .toggle-row:hover {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+}
+#tab-sozlamalar .toggle-row-text .material-icons {
+  font-size: 26px;
+  background: #fff;
+  border-radius: 10px;
+  padding: 8px;
+  border: 1px solid #e5e9f0;
+}
+#tab-sozlamalar .toggle-row-title {
+  font-weight: 600;
+  font-size: 14px;
+  color: #111827;
+}
+#tab-sozlamalar .toggle-row-desc {
+  font-size: 12.5px;
+  color: #6b7280;
+  margin-top: 2px;
+}
+
+/* Tugmalar guruhi — yarim-yarim, ajratilgan, yorqin */
+#tab-sozlamalar .button-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 4px;
+  padding-top: 18px;
+  border-top: 1px dashed #eef0f4;
+}
+
+#tab-sozlamalar .button-group .btn {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
+}
+
+#tab-sozlamalar .button-group .btn:active {
+  transform: translateY(1px);
+}
+
+#tab-sozlamalar .button-group .btn-secondary {
+  background: #fff;
+  color: #374151;
+  border: 1.5px solid #e5e9f0;
+}
+#tab-sozlamalar .button-group .btn-secondary:hover {
+  background: #f8fafc;
+  border-color: #cbd5e0;
+}
+
+#tab-sozlamalar .button-group .btn-primary {
+  box-shadow: 0 4px 10px rgba(33, 150, 243, 0.25);
+}
+#tab-sozlamalar .button-group .btn-primary:hover {
+  box-shadow: 0 6px 14px rgba(33, 150, 243, 0.32);
+}
+
+/* Bitta tugma bo'lsa to'liq enga */
+#tab-sozlamalar .button-group .btn:only-child {
+  grid-column: 1 / -1;
+}
+
+/* Test chop etish kartasi */
+#tab-sozlamalar .card-content .text-muted {
+  color: #6b7280;
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+#tab-sozlamalar .btn-block {
+  width: 100%;
+  padding: 14px 18px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 12px;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+  box-shadow: 0 4px 10px rgba(76, 175, 80, 0.25);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+#tab-sozlamalar .btn-block:hover {
+  box-shadow: 0 6px 14px rgba(76, 175, 80, 0.32);
+}
+#tab-sozlamalar .btn-block:active { transform: translateY(1px); }
+
+/* Status badge — chiroyli pill */
+#tab-sozlamalar .card-header .status {
+  padding: 6px 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+/* Mobil/dor ekranda tugmalarni tikka qatorga */
+@media (max-width: 640px) {
+  #tab-sozlamalar .settings-container { padding: 16px; gap: 14px; }
+  #tab-sozlamalar .button-group {
+    grid-template-columns: 1fr;
+  }
+  #tab-sozlamalar .toggle-row {
+    flex-direction: row;
+    align-items: center;
+  }
+}

@@ -69,20 +69,14 @@ let _printerRetryAttempt = 0;
 function startPrinterRetry() {
   if (_printerRetryTimer) return;
 
-  const ip = settings.getSettings().printerIp;
-  if (!ip) return;
-
   const delay = backoffDelay(_printerRetryAttempt);
 
   _printerRetryTimer = setTimeout(async function attempt() {
     _printerRetryTimer = null;
     if (currentPrinterStatus === "connected") return;
 
-    const currentIp = settings.getSettings().printerIp;
-    if (!currentIp) return;
-
     try {
-      await printer.testConnection(currentIp);
+      await printer.testConnection();
       _printerRetryAttempt = 0;
       setPrinterStatus("connected");
     } catch {
@@ -135,7 +129,7 @@ async function handleUIMessage(message) {
 
     case "test-connection":
       try {
-        await printer.testConnection(payload.ip);
+        await printer.testConnection();
         sendToUI({ type: "test-connection-result", data: { success: true } });
         setPrinterStatus("connected");
       } catch (error) {
@@ -146,9 +140,7 @@ async function handleUIMessage(message) {
 
     case "connect-printer":
       try {
-        const currentSettings = settings.getSettings();
-        settings.saveSettings({ ...currentSettings, printerIp: payload.ip });
-        await printer.testConnection(payload.ip);
+        await printer.testConnection();
         sendToUI({ type: "connect-printer-result", data: { success: true } });
         setPrinterStatus("connected");
       } catch (error) {
@@ -216,8 +208,7 @@ app.post("/api/settings", (req, res) => {
 
 app.post("/api/printer/test", async (req, res) => {
   try {
-    const { ip } = req.body;
-    await printer.testConnection(ip);
+    await printer.testConnection();
     res.json({ success: true });
   } catch (error) {
     res.json({ success: false, error: error.message });
@@ -240,14 +231,12 @@ server.listen(PORT, "127.0.0.1", () => {
   // Auto-initialize
   setTimeout(() => {
     const savedSettings = settings.getSettings();
-    
-    // Auto-connect to printer (retry loop handles reconnection)
-    if (savedSettings.printerIp) {
-      setPrinterStatus("connecting");
-      printer.testConnection(savedSettings.printerIp)
-        .then(() => setPrinterStatus("connected"))
-        .catch(() => setPrinterStatus("disconnected")); // retry loop starts automatically
-    }
+
+    // Auto-connect to USB printer (retry loop handles reconnection)
+    setPrinterStatus("connecting");
+    printer.testConnection()
+      .then(() => setPrinterStatus("connected"))
+      .catch(() => setPrinterStatus("disconnected")); // retry loop starts automatically
 
     // Auto-connect to socket
     if (savedSettings.socketUrl) {
@@ -256,9 +245,25 @@ server.listen(PORT, "127.0.0.1", () => {
       });
     }
 
-    // Yangi sotuv xabari UI ga yuborish
+    // Yangi sotuv xabari UI ga yuborish + avtomatik chek
     socketManager.setNewSaleCallback((saleData) => {
       sendToUI({ type: "new-sale-notification", data: saleData });
+
+      // Faqat yangi (completed) sotuvlarda va sozlamada yoqilgan bo'lsa avtomatik chop etish
+      const s = settings.getSettings();
+      const isCompleted = !saleData.status || saleData.status === "completed";
+      const sameBranch = !s.branch || !saleData.branch
+        || (s.branch._id && (s.branch._id === (saleData.branch._id || saleData.branch)));
+
+      if (s.autoPrint && isCompleted && sameBranch) {
+        console.log("Auto-printing sale check:", saleData.saleNumber);
+        printer.printSaleCheck(saleData)
+          .then(() => sendToUI({ type: "auto-print-result", data: { success: true, saleNumber: saleData.saleNumber } }))
+          .catch((err) => {
+            console.error("Auto-print failed:", err.message);
+            sendToUI({ type: "auto-print-result", data: { success: false, error: err.message, saleNumber: saleData.saleNumber } });
+          });
+      }
     });
   }, 2000);
 });

@@ -462,21 +462,31 @@
               </div>
               <div class="card-content">
                 <div class="form-group">
-                  <label for="printer-ip">Printer IP manzili</label>
-                  <input
-                    type="text"
-                    id="printer-ip"
-                    placeholder="192.168.1.100"
-                  />
+                  <label>Ulanish turi</label>
+                  <div class="info-text">
+                    <span class="material-icons">usb</span>
+                    USB kabel orqali (XP-80TC)
+                  </div>
                 </div>
+
+                <div class="form-group toggle-row">
+                  <div class="toggle-row-text">
+                    <span class="material-icons">receipt_long</span>
+                    <div>
+                      <div class="toggle-row-title">Avtomatik chek chiqarish</div>
+                      <div class="toggle-row-desc">To'lov tasdiqlanganda avtomatik chop etiladi</div>
+                    </div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="auto-print-toggle" checked />
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
                 <div class="button-group">
                   <button id="test-connection" class="btn btn-secondary">
                     <span class="material-icons">network_check</span>
                     Ulanishni tekshirish
-                  </button>
-                  <button id="save-printer-settings" class="btn btn-primary">
-                    <span class="material-icons">save</span>
-                    Saqlash
                   </button>
                 </div>
               </div>

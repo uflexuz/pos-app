@@ -3134,7 +3134,7 @@ const SaleModule = (() => {
         </div>
       </div>
       <label class="csm-print-toggle" id="csm-print-toggle">
-        <input type="checkbox" id="csm-print-check" checked />
+        <input type="checkbox" id="csm-print-check" />
         <span class="material-icons">receipt_long</span>
         <span>Chek chiqarish</span>
       </label>
@@ -3239,7 +3239,14 @@ const SaleModule = (() => {
         .forEach((m) => m.classList.remove("open"));
     });
 
-    let printCheck = true;
+    // Global autoPrint sozlamasidan default qiymat
+    const autoPrintDefault =
+      typeof currentSettings !== "undefined" &&
+      currentSettings &&
+      currentSettings.autoPrint !== false;
+    let printCheck = autoPrintDefault;
+    const printCheckEl = body.querySelector("#csm-print-check");
+    if (printCheckEl) printCheckEl.checked = autoPrintDefault;
 
     body.querySelector("#csm-print-check").addEventListener("change", (e) => {
       printCheck = e.target.checked;
@@ -3348,7 +3355,13 @@ const SaleModule = (() => {
           modal.style.display = "none";
           fetchPendingOrders();
           refreshHistoryIfActive();
-          if (printCheck && typeof sendToBackend === "function") {
+          // Agar global autoPrint yoqilgan bo'lsa, backend socket orqali avtomatik
+          // chiqaradi (ikki marta chiqarmaslik uchun bu yerda chop etmaymiz).
+          const autoPrintOn =
+            typeof currentSettings !== "undefined" &&
+            currentSettings &&
+            currentSettings.autoPrint !== false;
+          if (printCheck && !autoPrintOn && typeof sendToBackend === "function") {
             sendToBackend({ type: "print-sale-check", payload: ok });
           }
         } else {
