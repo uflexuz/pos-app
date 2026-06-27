@@ -78,7 +78,8 @@ async function checkForUpdates({ silent = false } = {}) {
     console.log("[Updater] Tekshirilyapti... lokal versiya:", localVersion);
 
     // Manifest'ni yuklash
-    const manifest = await Neutralino.updater.checkForUpdates(UPDATE_MANIFEST_URL);
+    const manifest =
+      await Neutralino.updater.checkForUpdates(UPDATE_MANIFEST_URL);
     console.log("[Updater] Manifest:", manifest);
 
     if (!manifest || !manifest.version) {
@@ -87,7 +88,8 @@ async function checkForUpdates({ silent = false } = {}) {
     }
 
     if (!isNewerVersion(manifest.version, localVersion)) {
-      if (!silent) alert(`Sizda eng so'nggi versiya o'rnatilgan (v${localVersion}).`);
+      if (!silent)
+        alert(`Sizda eng so'nggi versiya o'rnatilgan (v${localVersion}).`);
       return;
     }
 
@@ -116,7 +118,7 @@ async function checkForUpdates({ silent = false } = {}) {
     if (!silent) {
       alert(
         "Yangilashda xatolik yuz berdi:\n" +
-          (err.message || JSON.stringify(err))
+          (err.message || JSON.stringify(err)),
       );
     }
   }

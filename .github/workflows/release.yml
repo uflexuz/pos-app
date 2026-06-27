@@ -3,7 +3,7 @@ name: Build & Release (Win / macOS / Linux)
 on:
   push:
     tags:
-      - 'v*'   # masalan: v1.0.1
+      - "v*" # masalan: v1.0.1
   workflow_dispatch:
 
 permissions:
@@ -19,7 +19,7 @@ jobs:
       - name: Node.js o'rnatish
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: "20"
 
       - name: Versiyani tag'dan olish
         id: ver

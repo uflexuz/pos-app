@@ -14,7 +14,7 @@ const AppStorage = {
     } else {
       localStorage.setItem(key, value);
     }
-  }
+  },
 };
 
 let ws = null;
@@ -41,7 +41,7 @@ let userNameSpan, branchNameSpan, logoutBtn;
 let backendStatusEl;
 
 // Context menu va DevTools ni o'chirish
-document.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener("contextmenu", (e) => e.preventDefault());
 
 // Ilovani ishga tushirish
 document.addEventListener("DOMContentLoaded", async () => {
@@ -113,9 +113,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Oyna hodisa ishlovchilarini sozlash
     try {
       Neutralino.events.on("windowClose", () => {
-        try { Neutralino.app.exit(); } catch(e) { window.close(); }
+        try {
+          Neutralino.app.exit();
+        } catch (e) {
+          window.close();
+        }
       });
-    } catch(e) {}
+    } catch (e) {}
 
     // 🔄 Auto-updater'ni ishga tushirish (online yangilanish)
     try {
@@ -320,7 +324,10 @@ function handleBackendMessage(message) {
       } else if (data.status === "cancelled") {
         showToast(`Bekor qilindi: ${data.saleNumber || ""}`, "warning");
       } else {
-        showToast(`Yangi sotuv: ${data.saleNumber || ""} — ${(data.total || 0).toLocaleString()} so'm`, "info");
+        showToast(
+          `Yangi sotuv: ${data.saleNumber || ""} — ${(data.total || 0).toLocaleString()} so'm`,
+          "info",
+        );
       }
       break;
 
@@ -341,7 +348,15 @@ function handleBackendMessage(message) {
 let _statusPrinter = "disconnected";
 let _statusServer = "disconnected";
 
-function _applyStatusRow(dotEl, valEl, itemEl, status, connectedText, connectingText, disconnectedText) {
+function _applyStatusRow(
+  dotEl,
+  valEl,
+  itemEl,
+  status,
+  connectedText,
+  connectingText,
+  disconnectedText,
+) {
   if (!dotEl || !valEl) return;
   dotEl.className = "sp-dot";
   valEl.className = "sp-val";
@@ -349,13 +364,19 @@ function _applyStatusRow(dotEl, valEl, itemEl, status, connectedText, connecting
     dotEl.classList.add("sd-connected");
     valEl.classList.add("sv-connected");
     valEl.textContent = connectedText;
-    if (itemEl) { itemEl.classList.remove("sp-clickable"); itemEl.onclick = null; }
+    if (itemEl) {
+      itemEl.classList.remove("sp-clickable");
+      itemEl.onclick = null;
+    }
     if (itemEl) itemEl.querySelector(".sp-arrow").style.display = "none";
   } else if (status === "connecting") {
     dotEl.classList.add("sd-connecting");
     valEl.classList.add("sv-connecting");
     valEl.textContent = connectingText;
-    if (itemEl) { itemEl.classList.remove("sp-clickable"); itemEl.onclick = null; }
+    if (itemEl) {
+      itemEl.classList.remove("sp-clickable");
+      itemEl.onclick = null;
+    }
     if (itemEl) itemEl.querySelector(".sp-arrow").style.display = "none";
   } else {
     dotEl.classList.add("sd-disconnected");
@@ -373,13 +394,22 @@ function _applyStatusRow(dotEl, valEl, itemEl, status, connectedText, connecting
 }
 
 function _refreshStatusBtn() {
-  const btns = [document.getElementById("status-btn"), document.getElementById("status-btn-header")];
-  btns.forEach(btn => {
+  const btns = [
+    document.getElementById("status-btn"),
+    document.getElementById("status-btn-header"),
+  ];
+  btns.forEach((btn) => {
     if (!btn) return;
-    btn.className = btn.id === "status-btn-header" ? "control-btn status-btn" : "control-btn status-btn";
+    btn.className =
+      btn.id === "status-btn-header"
+        ? "control-btn status-btn"
+        : "control-btn status-btn";
     if (_statusPrinter === "connected" && _statusServer === "connected") {
       btn.classList.add("s-connected");
-    } else if (_statusPrinter === "connecting" || _statusServer === "connecting") {
+    } else if (
+      _statusPrinter === "connecting" ||
+      _statusServer === "connecting"
+    ) {
       btn.classList.add("s-connecting");
     } else {
       btn.classList.add("s-disconnected");
@@ -388,13 +418,15 @@ function _refreshStatusBtn() {
 }
 
 function updateBackendStatus(state) {
-  _statusServer = (state === true) ? "connected" : state;
+  _statusServer = state === true ? "connected" : state;
   _applyStatusRow(
     document.getElementById("sp-server-dot"),
     document.getElementById("sp-server-val"),
     document.getElementById("sp-server"),
     _statusServer,
-    "Ulangan", "Ulanmoqda...", "Ulanmagan"
+    "Ulangan",
+    "Ulanmoqda...",
+    "Ulanmagan",
   );
   _refreshStatusBtn();
 }
@@ -412,20 +444,27 @@ function setupStatusPopup() {
   popup.style.position = "fixed";
   popup.style.zIndex = "9999";
 
-  [document.getElementById("status-btn"), document.getElementById("status-btn-header")].forEach(btn => {
+  [
+    document.getElementById("status-btn"),
+    document.getElementById("status-btn-header"),
+  ].forEach((btn) => {
     if (!btn) return;
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       const rect = btn.getBoundingClientRect();
-      popup.style.top = (rect.bottom + 6) + "px";
-      popup.style.right = (window.innerWidth - rect.right) + "px";
+      popup.style.top = rect.bottom + 6 + "px";
+      popup.style.right = window.innerWidth - rect.right + "px";
       popup.style.left = "auto";
       popup.classList.toggle("open");
     });
   });
 
   document.addEventListener("click", (e) => {
-    if (!e.target.closest("#status-btn-wrap") && !e.target.closest("#status-btn-wrap-header") && !e.target.closest(".status-popup")) {
+    if (
+      !e.target.closest("#status-btn-wrap") &&
+      !e.target.closest("#status-btn-wrap-header") &&
+      !e.target.closest(".status-popup")
+    ) {
       closeStatusPopup();
     }
   });
@@ -438,7 +477,9 @@ function setupWindowControls() {
   if (titlebar) {
     titlebar.addEventListener("mousedown", async (e) => {
       if (e.target.closest(".window-controls")) return;
-      try { await Neutralino.window.drag(); } catch(e) {}
+      try {
+        await Neutralino.window.drag();
+      } catch (e) {}
     });
 
     titlebar.addEventListener("dblclick", async (e) => {
@@ -449,7 +490,9 @@ function setupWindowControls() {
 
   if (minimizeBtn) {
     minimizeBtn.addEventListener("click", async () => {
-      try { await Neutralino.window.minimize(); } catch(e) {}
+      try {
+        await Neutralino.window.minimize();
+      } catch (e) {}
     });
   }
 
@@ -459,7 +502,11 @@ function setupWindowControls() {
 
   if (closeBtn) {
     closeBtn.addEventListener("click", async () => {
-      try { await Neutralino.app.exit(); } catch(e) { window.close(); }
+      try {
+        await Neutralino.app.exit();
+      } catch (e) {
+        window.close();
+      }
     });
   }
 
@@ -476,7 +523,7 @@ function setupWindowControls() {
           await Neutralino.window.exitFullScreen();
           await Neutralino.window.maximize();
         }
-      } catch(err) {
+      } catch (err) {
         // Chrome rejimda — brauzer o'zi F11 ni boshqaradi
       }
     }
@@ -492,7 +539,7 @@ async function toggleMaximize() {
       await Neutralino.window.maximize();
       isMaximized = true;
     }
-  } catch(e) {}
+  } catch (e) {}
   updateMaximizeIcon();
 }
 
@@ -516,8 +563,8 @@ function showLoginScreen() {
   if (refreshBtn) refreshBtn.style.display = "none";
   if (refreshBtnHeader) refreshBtnHeader.style.display = "none";
   // Login sahifasida titlebar har doim ko'rinsin
-  const titlebar = document.getElementById('titlebar');
-  if (titlebar) titlebar.classList.remove('collapsed');
+  const titlebar = document.getElementById("titlebar");
+  if (titlebar) titlebar.classList.remove("collapsed");
 }
 
 function showMainContent() {
@@ -527,23 +574,25 @@ function showMainContent() {
   if (refreshBtnHeader) refreshBtnHeader.style.display = "flex";
 
   // Titlebar holatini header-section bilan sinxronlashtirish
-  const titlebar = document.getElementById('titlebar');
-  const headerSection = document.getElementById('header-section');
+  const titlebar = document.getElementById("titlebar");
+  const headerSection = document.getElementById("header-section");
   if (titlebar && headerSection) {
-    if (headerSection.classList.contains('collapsed')) {
-      titlebar.classList.add('collapsed');
+    if (headerSection.classList.contains("collapsed")) {
+      titlebar.classList.add("collapsed");
     } else {
-      titlebar.classList.remove('collapsed');
+      titlebar.classList.remove("collapsed");
     }
   }
 
   // Aktiv tab mazmunini ko'rinadigan qilish
-  const activeTabBtn = document.querySelector('.tab-btn.active');
-  const activeTabId = activeTabBtn ? activeTabBtn.dataset.tab : 'sotuv';
-  document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+  const activeTabBtn = document.querySelector(".tab-btn.active");
+  const activeTabId = activeTabBtn ? activeTabBtn.dataset.tab : "sotuv";
+  document
+    .querySelectorAll(".tab-content")
+    .forEach((c) => (c.style.display = "none"));
   const activeTabContent = document.getElementById(`tab-${activeTabId}`);
   if (activeTabContent) {
-    activeTabContent.style.display = 'flex';
+    activeTabContent.style.display = "flex";
   }
 
   if (userNameSpan && currentUser) {
@@ -555,7 +604,7 @@ function showMainContent() {
   }
 
   // Sotuv modulini ishga tushirish
-  if (typeof SaleModule !== 'undefined') {
+  if (typeof SaleModule !== "undefined") {
     SaleModule.init();
     SaleModule.fetchPendingOrders();
   }
@@ -602,7 +651,6 @@ async function handleLogin(event) {
 
   setLoading(true);
   try {
-
     const response = await fetch(`${serverUrl}/api/admin/seller/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -637,7 +685,12 @@ async function handleLogin(event) {
       await fetch(`${API_URL}/settings`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...curSettings, user: currentUser, branch: currentBranch, token: data.token }),
+        body: JSON.stringify({
+          ...curSettings,
+          user: currentUser,
+          branch: currentBranch,
+          token: data.token,
+        }),
       });
     } catch (e) {
       console.error("Settings save error:", e);
@@ -677,7 +730,12 @@ async function handleLogout() {
     await fetch(`${API_URL}/settings`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...curSettings, user: null, branch: null, token: null }),
+      body: JSON.stringify({
+        ...curSettings,
+        user: null,
+        branch: null,
+        token: null,
+      }),
     });
   } catch (e) {
     console.error("Settings clear error:", e);
@@ -741,7 +799,11 @@ async function refreshUserData() {
       await fetch(`${API_URL}/settings`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...curSettings, user: currentUser, branch: currentBranch }),
+        body: JSON.stringify({
+          ...curSettings,
+          user: currentUser,
+          branch: currentBranch,
+        }),
       });
     } catch (e) {
       console.error("Settings update error:", e);
@@ -874,7 +936,9 @@ function updatePrinterStatus(status) {
     document.getElementById("sp-printer-val"),
     document.getElementById("sp-printer"),
     normalizedStatus,
-    "Ulangan", "Ulanmoqda...", status === "error" ? "Xato" : "Ulanmagan"
+    "Ulangan",
+    "Ulanmoqda...",
+    status === "error" ? "Xato" : "Ulanmagan",
   );
   _refreshStatusBtn();
 }
@@ -979,33 +1043,39 @@ function setupEventListeners() {
 
 // Tab navigatsiyasi
 function setupTabNavigation() {
-  const tabBtns = document.querySelectorAll('.tab-btn');
-  const tabContents = document.querySelectorAll('.tab-content');
-  
-  console.log('Setting up tabs:', tabBtns.length, 'buttons,', tabContents.length, 'contents');
-  
-  tabBtns.forEach(btn => {
-    btn.addEventListener('click', (e) => {
+  const tabBtns = document.querySelectorAll(".tab-btn");
+  const tabContents = document.querySelectorAll(".tab-content");
+
+  console.log(
+    "Setting up tabs:",
+    tabBtns.length,
+    "buttons,",
+    tabContents.length,
+    "contents",
+  );
+
+  tabBtns.forEach((btn) => {
+    btn.addEventListener("click", (e) => {
       e.preventDefault();
       const tabId = btn.dataset.tab;
-      console.log('Tab clicked:', tabId);
-      
+      console.log("Tab clicked:", tabId);
+
       // Barcha tablardan aktiv holatni olib tashlash
-      tabBtns.forEach(b => b.classList.remove('active'));
-      tabContents.forEach(c => {
-        c.classList.remove('active');
-        c.style.display = 'none';
+      tabBtns.forEach((b) => b.classList.remove("active"));
+      tabContents.forEach((c) => {
+        c.classList.remove("active");
+        c.style.display = "none";
       });
-      
+
       // Bosilgan tabga aktiv holatni qo'shish
-      btn.classList.add('active');
+      btn.classList.add("active");
       const targetContent = document.getElementById(`tab-${tabId}`);
       if (targetContent) {
-        targetContent.classList.add('active');
-        targetContent.style.display = 'flex';
-        console.log('Activated tab:', tabId);
+        targetContent.classList.add("active");
+        targetContent.style.display = "flex";
+        console.log("Activated tab:", tabId);
       } else {
-        console.error('Tab content not found:', `tab-${tabId}`);
+        console.error("Tab content not found:", `tab-${tabId}`);
       }
     });
   });
@@ -1013,66 +1083,65 @@ function setupTabNavigation() {
 
 // Sarlavha yig'ish/yoyish - sarlavha paneli bilan
 function setupHeaderToggle() {
-  const headerSection = document.getElementById('header-section');
-  const headerToggle = document.getElementById('header-toggle');
-  const titlebar = document.getElementById('titlebar');
-  const mainContent = document.getElementById('main-content');
-  
+  const headerSection = document.getElementById("header-section");
+  const headerToggle = document.getElementById("header-toggle");
+  const titlebar = document.getElementById("titlebar");
+  const mainContent = document.getElementById("main-content");
+
   if (!headerToggle || !headerSection) return;
-  
+
   // Yig'ilgan holatni almashtirish funktsiyasi
   const toggleCollapsed = () => {
-    headerSection.classList.toggle('collapsed');
-    if (titlebar) titlebar.classList.toggle('collapsed');
-    if (mainContent) mainContent.classList.toggle('fullscreen');
-    headerToggle.classList.toggle('fullscreen-mode');
-    const collapsed = headerSection.classList.contains('collapsed');
-    localStorage.setItem('headerCollapsed', collapsed.toString());
+    headerSection.classList.toggle("collapsed");
+    if (titlebar) titlebar.classList.toggle("collapsed");
+    if (mainContent) mainContent.classList.toggle("fullscreen");
+    headerToggle.classList.toggle("fullscreen-mode");
+    const collapsed = headerSection.classList.contains("collapsed");
+    localStorage.setItem("headerCollapsed", collapsed.toString());
   };
 
   // Saqlangan holatni tiklash
-  const savedState = localStorage.getItem('headerCollapsed');
-  const isCollapsed = savedState === null ? false : savedState === 'true';
+  const savedState = localStorage.getItem("headerCollapsed");
+  const isCollapsed = savedState === null ? false : savedState === "true";
   if (isCollapsed) {
-    headerSection.classList.add('collapsed');
-    if (titlebar) titlebar.classList.add('collapsed');
-    if (mainContent) mainContent.classList.add('fullscreen');
-    headerToggle.classList.add('fullscreen-mode');
+    headerSection.classList.add("collapsed");
+    if (titlebar) titlebar.classList.add("collapsed");
+    if (mainContent) mainContent.classList.add("fullscreen");
+    headerToggle.classList.add("fullscreen-mode");
   }
-  
-  headerToggle.addEventListener('click', toggleCollapsed);
-  
+
+  headerToggle.addEventListener("click", toggleCollapsed);
 }
 
 // Yangilash tugmasini bosishni qayta ishlash
 let _refreshRunning = false;
 async function handleRefresh() {
-  if (typeof SaleModule === 'undefined' || _refreshRunning) return;
+  if (typeof SaleModule === "undefined" || _refreshRunning) return;
   _refreshRunning = true;
 
   // Ikkala tugmani ham disable + spin
   const btns = [refreshBtn, refreshBtnHeader].filter(Boolean);
-  btns.forEach(btn => {
+  btns.forEach((btn) => {
     btn.disabled = true;
-    const ic = btn.querySelector('.material-icons');
-    if (ic) ic.classList.add('spin');
+    const ic = btn.querySelector(".material-icons");
+    if (ic) ic.classList.add("spin");
   });
 
   try {
     await Promise.all([
-      SaleModule.refresh(),            // sotuv: kategoriyalar va mahsulotlar
+      SaleModule.refresh(), // sotuv: kategoriyalar va mahsulotlar
       SaleModule.fetchPendingOrders(),
-      SaleModule.fetchSaleHistory(1),  // order tarix (1-sahifa)
+      SaleModule.fetchSaleHistory(1), // order tarix (1-sahifa)
     ]);
-    showToast('Barcha ma\'lumotlar yangilandi', 'success');
+    showToast("Barcha ma'lumotlar yangilandi", "success");
   } catch (err) {
-    console.error('Refresh error:', err);
-    showToast('Yangilashda xatolik yuz berdi', 'error');
+    console.error("Refresh error:", err);
+    showToast("Yangilashda xatolik yuz berdi", "error");
   } finally {
-    btns.forEach(btn => {
+    btns.forEach((btn) => {
       btn.disabled = false;
-      const ic = btn.querySelector('.material-icons');
-      if (ic) ic.classList.remove('spin');
+      const ic = btn.querySelector(".material-icons");
+      if (ic) ic.classList.remove("spin");
     });
     _refreshRunning = false;
   }
@@ -1080,9 +1149,9 @@ async function handleRefresh() {
 
 // Sotuv modulini yangilash
 function refreshSale() {
-  if (typeof SaleModule !== 'undefined') {
+  if (typeof SaleModule !== "undefined") {
     SaleModule.refresh();
-    showToast('Mahsulotlar yangilandi', 'success');
+    showToast("Mahsulotlar yangilandi", "success");
   }
 }
 
@@ -1099,7 +1168,9 @@ function showToast(message, type = "info") {
 
   const hide = () => {
     toast.classList.add("toast-hiding");
-    toast.addEventListener("animationend", () => toast.remove(), { once: true });
+    toast.addEventListener("animationend", () => toast.remove(), {
+      once: true,
+    });
   };
 
   setTimeout(hide, 3000);
@@ -1126,11 +1197,11 @@ function formatUzbekPhone(e) {
   const p3 = raw.slice(10, 12);
 
   let result = "+998";
-  if (op)           result += " (" + op;
+  if (op) result += " (" + op;
   if (raw.length >= 5) result += ")";
-  if (p1)           result += " " + p1;
-  if (p2)           result += "-" + p2;
-  if (p3)           result += "-" + p3;
+  if (p1) result += " " + p1;
+  if (p2) result += "-" + p2;
+  if (p3) result += "-" + p3;
 
   input.value = result;
 }

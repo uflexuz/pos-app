@@ -30,15 +30,15 @@ npm run package:linux     # .deb / AppImage (Ubuntu)
 
 Build natijasi: `dist/uflex-pos-printer/` ichida quyidagi fayllar paydo bo'ladi:
 
-| Fayl | Platforma |
-|------|-----------|
-| `uflex-pos-printer-win_x64.exe` | Windows 64-bit |
-| `uflex-pos-printer-mac_arm64` | macOS Apple Silicon (M1/M2/M3) |
-| `uflex-pos-printer-mac_x64` | macOS Intel |
-| `uflex-pos-printer-mac_universal` | macOS universal |
-| `uflex-pos-printer-linux_x64` | Linux/Ubuntu 64-bit |
-| `uflex-pos-printer-linux_arm64` | Linux ARM64 |
-| `resources.neu` | Frontend resurslari (auto-updater uchun ham) |
+| Fayl                              | Platforma                                    |
+| --------------------------------- | -------------------------------------------- |
+| `uflex-pos-printer-win_x64.exe`   | Windows 64-bit                               |
+| `uflex-pos-printer-mac_arm64`     | macOS Apple Silicon (M1/M2/M3)               |
+| `uflex-pos-printer-mac_x64`       | macOS Intel                                  |
+| `uflex-pos-printer-mac_universal` | macOS universal                              |
+| `uflex-pos-printer-linux_x64`     | Linux/Ubuntu 64-bit                          |
+| `uflex-pos-printer-linux_arm64`   | Linux ARM64                                  |
+| `resources.neu`                   | Frontend resurslari (auto-updater uchun ham) |
 
 ---
 
@@ -160,6 +160,7 @@ Yoki `npm run package:linux` orqali `.deb` paket yarating.
 - [x] README yangilandi
 
 **Birinchi reliz uchun:**
+
 ```bash
 git add .
 git commit -m "feat: auto-updater + cross-platform build"
