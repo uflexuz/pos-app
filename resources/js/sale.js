@@ -388,6 +388,19 @@ const SaleModule = (() => {
         note: saleData.notes || "Sotuv POS orqali",
       };
 
+      // Ochiq (draft) buyurtma — to'lovsiz saqlanadi, keyin yopiladi
+      if (saleData.open) {
+        body.status = "OPEN";
+        const res = await fetch(`${getServerUrl()}/api/sales`, {
+          method: "POST",
+          headers: getApiHeaders(),
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || data.message || "Xato");
+        return { success: true, data: { sale: { ...data, _id: data.id, saleNumber: String(data.id) } } };
+      }
+
       // To'lov usulini moslash
       const pt = saleData.paymentType;
       if (pt === "mixed" && saleData.paymentDetails) {
@@ -1495,6 +1508,51 @@ const SaleModule = (() => {
     }
   }
 
+  // ---- Buyurtma sifatida saqlash (ochiq savdo / hold) ----
+  async function holdOrder() {
+    const cart = getActiveCart();
+    if (cart.items.length === 0) {
+      showToast("Savatcha bo'sh!", "error");
+      return;
+    }
+    if (cart.linkedOrderId) {
+      showToast("Bu allaqachon buyurtma — 'Saqlash' tugmasini bosing", "info");
+      return;
+    }
+    const holdBtn = document.getElementById("btn-hold");
+    if (holdBtn) {
+      holdBtn.disabled = true;
+      holdBtn.innerHTML = '<span class="material-icons spin">sync</span>';
+    }
+    const saleData = {
+      branchId: currentBranch?._id,
+      items: cart.items.map((item) => ({
+        productId: item.productId,
+        quantity: item.qty,
+        unitPrice: item.salePrice,
+      })),
+      notes: cart.notes || "Ochiq buyurtma",
+      open: true,
+    };
+    const result = await createSale(saleData);
+    if (holdBtn) {
+      holdBtn.disabled = false;
+      holdBtn.innerHTML = '<span class="material-icons">bookmark_add</span> Buyurtma';
+    }
+    if (result.success) {
+      carts[activeCartIndex] = createEmptyCart(activeCartIndex);
+      renderCart();
+      renderCartTabs();
+      fetchPendingOrders();
+      showToast(
+        `Buyurtma #${result.data.sale?.saleNumber || ""} saqlandi`,
+        "success",
+      );
+    } else {
+      showToast(`Xatolik: ${result.error}`, "error");
+    }
+  }
+
   // ---- Shtrix-kod tinglovchi ----
   let barcodeBuffer = "";
   let barcodeTimer = null;
@@ -1609,6 +1667,12 @@ const SaleModule = (() => {
     const payBtn = document.getElementById("btn-pay");
     if (payBtn) {
       payBtn.addEventListener("click", openPaymentModal);
+    }
+
+    // Buyurtma (hold) tugmasi
+    const holdBtn = document.getElementById("btn-hold");
+    if (holdBtn) {
+      holdBtn.addEventListener("click", holdOrder);
     }
 
     // To'lov modalini yopish
@@ -2768,8 +2832,21 @@ const SaleModule = (() => {
 
   // ---- POS mode: active orders disabled ----
   async function fetchPendingOrders() {
-    pendingOrdersList = [];
-    renderOrdersPage([]);
+    try {
+      const params = new URLSearchParams();
+      if (currentBranch?._id) params.set("branch_id", currentBranch._id);
+      const res = await fetch(
+        `${getServerUrl()}/api/sales/pending?${params.toString()}`,
+        { headers: getApiHeaders() },
+      );
+      if (!res.ok) throw new Error("pending fetch failed");
+      const data = await res.json();
+      // Backend app-friendly shaklda qaytaradi: [{_id, saleNumber, total, status, items[]}]
+      pendingOrdersList = Array.isArray(data) ? data : data.data || [];
+    } catch (e) {
+      pendingOrdersList = [];
+    }
+    renderOrdersPage(pendingOrdersList);
     renderCartTabs();
   }
 

@@ -2332,10 +2332,39 @@ body {
   padding: 10px 12px;
   border-top: 1px solid rgba(0,0,0,0.06);
   background: var(--bg-card);
+  display: flex;
+  gap: 8px;
+}
+
+.btn-sale-hold {
+  flex: 0 0 auto;
+  padding: 13px 16px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 0.2s, color 0.2s;
+  white-space: nowrap;
+}
+
+.btn-sale-hold:hover {
+  background: var(--primary);
+  color: #FFFFFF;
+}
+
+.btn-sale-hold .material-icons {
+  font-size: 18px;
 }
 
 .btn-sale-pay {
-  width: 100%;
+  flex: 1 1 auto;
   padding: 13px;
   border: none;
   border-radius: var(--radius-btn);
