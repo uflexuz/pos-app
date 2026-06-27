@@ -9,7 +9,19 @@ const socketManager = require("./socketManager");
 const app = express();
 const PORT = 45123; // Local port for communication with Neutralino
 
-app.use(cors());
+// XAVFSIZLIK: bu lokal servis token va sozlamalarni qaytaradi.
+// Faqat lokal (localhost/127.0.0.1) manbalarga ruxsat beramiz — aks holda
+// kassir ochgan istalgan veb-sayt 127.0.0.1:45123 dan tokenni o'qiy olardi.
+const LOCALHOST_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
+app.use(
+  cors({
+    origin(origin, cb) {
+      // origin yo'q (native/same-origin so'rovlar) yoki localhost bo'lsa — ruxsat
+      if (!origin || LOCALHOST_ORIGIN.test(origin)) return cb(null, true);
+      cb(new Error("CORS: faqat lokal manbalarga ruxsat etiladi"));
+    },
+  })
+);
 app.use(express.json());
 
 // WebSocket server for real-time communication with UI

@@ -4,13 +4,21 @@ const path = require("path");
 const settingsFile = path.join(__dirname, "settings.json");
 const DEFAULT_SETTINGS = {
   printerIp: "192.168.123.100",
-  socketUrl: "https://pos-system-uflex.up.railway.app",
+  socketUrl: "https://qossop-backend-production.up.railway.app",
   language: "uz",
   autoPrint: true,
   user: null,
   branch: null,
   token: null,
 };
+
+// Loglarda maxfiy maydonlarni yashiradi (token logfaylga tushmasligi uchun).
+function redactSensitive(obj) {
+  if (!obj || typeof obj !== "object") return obj;
+  const clone = { ...obj };
+  if ("token" in clone) clone.token = clone.token ? "***" : null;
+  return clone;
+}
 
 function getSettings() {
   try {
@@ -39,8 +47,8 @@ function getSettings() {
 
 function saveSettings(newSettings) {
   try {
-    console.log("Saving settings:", newSettings);
-    
+    console.log("Saving settings:", redactSensitive(newSettings));
+
     if (!newSettings || typeof newSettings !== 'object') {
       console.error("Invalid settings format:", newSettings);
       return false;

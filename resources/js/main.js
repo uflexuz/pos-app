@@ -671,7 +671,8 @@ async function handleLogin(event) {
           ...curSettings,
           user: currentUser,
           branch: currentBranch,
-          token: data.token,
+          token: data.accessToken,
+          refreshToken: data.refreshToken,
         }),
       });
     } catch (e) {
