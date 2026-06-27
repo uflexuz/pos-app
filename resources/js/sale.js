@@ -163,6 +163,81 @@ const SaleModule = (() => {
       .replace(/'/g, "&#39;");
   }
 
+  // ---- Sotuvni yangi backend (Prisma) formatidan app formatiga moslash ----
+  function normalizeSale(s) {
+    const statusMap = {
+      COMPLETED: "completed",
+      RETURNED: "refunded",
+      CANCELLED: "cancelled",
+    };
+    const cash = Number(s.payment_cash_uzs || 0);
+    const card = Number(s.payment_card_uzs || 0);
+    const term = Number(s.payment_terminal_uzs || 0);
+    let paymentType = "cash";
+    if (cash > 0 && card > 0) paymentType = "mixed";
+    else if (card > 0) paymentType = "card";
+    else if (term > 0) paymentType = "terminal";
+    return {
+      _id: s.id,
+      saleNumber: s.id,
+      createdAt: s.created_at,
+      saleDate: s.created_at,
+      total: Number(s.grand_total_uzs || 0),
+      status: statusMap[s.status] || "completed",
+      paymentType,
+      seller: s.creator ? { _id: s.creator.id, fullName: s.creator.name } : null,
+      items: (s.items || []).map((it) => ({
+        product: {
+          _id: it.product?.id,
+          name: it.product?.name,
+          unit: it.product?.unit,
+        },
+        productName: it.product?.name,
+        unit: it.product?.unit,
+        quantity: Number(it.qty || 0),
+        unitPrice: Number(it.unit_price_uzs || 0),
+        totalPrice: Number(it.total_uzs || 0),
+      })),
+    };
+  }
+
+  // App param nomlarini backend nomlariga tarjima qilib sotuvlarni oladi
+  async function fetchSalesNormalized(appParams) {
+    const get = (k) => appParams.get(k);
+    const p = new URLSearchParams();
+    if (get("page")) p.set("page", get("page"));
+    if (get("limit")) p.set("limit", get("limit"));
+    if (get("branch")) p.set("branch_id", get("branch"));
+    if (get("startDate")) p.set("from", get("startDate"));
+    if (get("endDate")) p.set("to", get("endDate"));
+
+    const res = await fetch(`${getServerUrl()}/api/sales?${p.toString()}`, {
+      headers: getApiHeaders(),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || data.message || "Xato");
+
+    let sales = (data.data || []).map(normalizeSale);
+    const sellerId = get("seller");
+    if (sellerId)
+      sales = sales.filter((s) => String(s.seller?._id) === String(sellerId));
+
+    const totalAmount = sales
+      .filter((s) => s.status !== "cancelled")
+      .reduce((a, b) => a + b.total, 0);
+
+    return {
+      sales,
+      statistics: {
+        totalSales: data.pagination?.total ?? sales.length,
+        totalAmount,
+      },
+      currentPage: data.pagination?.page ?? 1,
+      totalPages: data.pagination?.totalPages ?? 1,
+      totalItems: data.pagination?.total ?? sales.length,
+    };
+  }
+
   async function fetchCategories() {
     try {
       const res = await fetch(`${getServerUrl()}/api/categories`, {
@@ -170,11 +245,13 @@ const SaleModule = (() => {
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data?.message || "Kategoriyalarni olishda xato");
+        throw new Error(data?.error || data?.message || "Kategoriyalarni olishda xato");
       }
 
+      // Yangi backend: { data: [{ id, name }] }
+      const list = Array.isArray(data) ? data : data.data || [];
       const normalized = new Map();
-      (Array.isArray(data) ? data : []).forEach((item) => {
+      list.forEach((item) => {
         const key = normalizeCategoryKey(item?.key || item?.name || "");
         if (!key || key === "all") return;
 
@@ -214,33 +291,34 @@ const SaleModule = (() => {
 
     try {
       const res = await fetch(
-        `${getServerUrl()}/api/inventory?branch=${branch._id}&limit=1000`,
+        `${getServerUrl()}/api/inventory?branch_id=${branch._id}&limit=1000`,
         { headers: getApiHeaders() },
       );
       const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || "Inventar olishda xato");
+      }
 
-      const merged = mergeInventories(data.inventory || []);
-      products = merged
-        .map((item) => {
-          const rawCategory =
-            typeof item?.product?.category === "object"
-              ? item?.product?.category?.key || item?.product?.category?.name
-              : item?.product?.category;
-
+      // Yangi backend: { data: [{ id, product: { id, name, sale_price_uzs,
+      // cost_price_uzs, barcode, unit, category }, current_qty }] }
+      const invList = Array.isArray(data) ? data : data.data || [];
+      products = invList
+        .map((inv) => {
+          const p = inv.product || {};
           return {
-            ...item.product,
-            id: item._id,
-            productId: item.productId,
-            name: item.product.name?.toUpperCase() || "N/A",
-            salePrice: item.product.salePrice,
-            stock: item.quantity,
-            sku: item.product.sku,
-            unit: item.product.unit,
-            costPrice: item.product.costPrice,
-            category: normalizeCategoryKey(rawCategory),
-            image: item.product.image || "",
-            isUnlimited: item.product.isUnlimited || false,
-            tags: item.product.tags || [],
+            id: inv.id,
+            _id: inv.id,
+            productId: p.id,
+            name: (p.name || "N/A").toUpperCase(),
+            salePrice: Number(p.sale_price_uzs || 0),
+            costPrice: Number(p.cost_price_uzs || 0),
+            stock: Number(inv.current_qty || 0),
+            sku: p.barcode || "",
+            unit: p.unit || "KG",
+            category: normalizeCategoryKey(p.category?.name || ""),
+            image: "",
+            isUnlimited: false,
+            tags: [],
           };
         })
         .sort((a, b) => {
@@ -296,14 +374,55 @@ const SaleModule = (() => {
 
   async function createSale(saleData) {
     try {
+      // App formati -> yangi backend formati (Prisma)
+      const items = (saleData.items || []).map((i) => ({
+        product_id: Number(i.productId),
+        qty: Number(i.quantity),
+        unit_price_uzs: Number(i.unitPrice || 0),
+      }));
+      const total = items.reduce((s, i) => s + i.qty * i.unit_price_uzs, 0);
+
+      const body = {
+        branch_id: Number(saleData.branchId),
+        items,
+        note: saleData.notes || "Sotuv POS orqali",
+      };
+
+      // To'lov usulini moslash
+      const pt = saleData.paymentType;
+      if (pt === "mixed" && saleData.paymentDetails) {
+        body.payment_cash_uzs = Number(saleData.paymentDetails.cash || 0);
+        body.payment_card_uzs = Number(saleData.paymentDetails.card || 0);
+      } else if (pt === "card") {
+        body.payment_card_uzs = total;
+      } else if (pt === "terminal") {
+        body.payment_terminal_uzs = total;
+      } else {
+        body.payment_cash_uzs = total; // default: naqd
+      }
+
       const res = await fetch(`${getServerUrl()}/api/sales`, {
         method: "POST",
         headers: getApiHeaders(),
-        body: JSON.stringify(saleData),
+        body: JSON.stringify(body),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Xato");
-      return { success: true, data };
+      if (!res.ok) throw new Error(data.error || data.message || "Xato");
+
+      // Backend javobini app kutgan shaklga moslash
+      const sale = {
+        ...data,
+        _id: data.id,
+        saleNumber: data.id,
+        total: Number(data.grand_total_uzs || total),
+        items: (data.items || []).map((it) => ({
+          product: { _id: it.product_id, name: it.product?.name },
+          productName: it.product?.name,
+          unitPrice: Number(it.unit_price_uzs || 0),
+          quantity: Number(it.qty || 0),
+        })),
+      };
+      return { success: true, data: { sale } };
     } catch (err) {
       return { success: false, error: err.message };
     }
@@ -1311,6 +1430,7 @@ const SaleModule = (() => {
         items: cart.items.map((item) => ({
           productId: item.productId,
           quantity: item.qty,
+          unitPrice: item.salePrice,
         })),
         discount: discountAmount,
         discountType: "amount",
@@ -1573,11 +1693,7 @@ const SaleModule = (() => {
       if (historyFilters.status) params.set("status", historyFilters.status);
       if (historyFilters.seller) params.set("seller", historyFilters.seller);
 
-      const res = await fetch(`${getServerUrl()}/api/sales?${params}`, {
-        headers: getApiHeaders(),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Xato");
+      const data = await fetchSalesNormalized(params);
 
       historyPage = page;
 
@@ -1590,11 +1706,7 @@ const SaleModule = (() => {
         endDate: todayStr,
       });
       if (currentBranch?._id) todayParams.set("branch", currentBranch._id);
-      const todayRes = await fetch(
-        `${getServerUrl()}/api/sales?${todayParams}`,
-        { headers: getApiHeaders() },
-      );
-      const todayData = await todayRes.json();
+      const todayData = await fetchSalesNormalized(todayParams);
       const todaySales = todayData?.statistics?.totalAmount || 0;
 
       renderHistoryStats(data.statistics, todaySales);
@@ -1824,8 +1936,9 @@ const SaleModule = (() => {
       const res = await fetch(`${getServerUrl()}/api/sales/${saleId}`, {
         headers: getApiHeaders(),
       });
-      const sale = await res.json();
-      if (!res.ok) throw new Error(sale.message || "Xato");
+      const raw = await res.json();
+      if (!res.ok) throw new Error(raw.error || raw.message || "Xato");
+      const sale = normalizeSale(raw);
 
       if (title) title.textContent = `Sotuv #${sale.saleNumber}`;
 
@@ -1966,11 +2079,7 @@ const SaleModule = (() => {
           : "Bugungi sotilgan mahsulotlar";
       }
 
-      const res = await fetch(`${getServerUrl()}/api/sales?${params}`, {
-        headers: getApiHeaders(),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Xato");
+      const data = await fetchSalesNormalized(params);
 
       const sales = data.sales || [];
       if (sales.length === 0) {
@@ -2040,15 +2149,21 @@ const SaleModule = (() => {
 
   async function fetchSellersList() {
     try {
-      const res = await fetch(`${getServerUrl()}/api/admin/workers`, {
+      const res = await fetch(`${getServerUrl()}/api/workers?limit=200`, {
         headers: getApiHeaders(),
       });
       const data = await res.json();
       if (!res.ok) return;
 
+      const list = (data.data || data.workers || data || []).map((w) => ({
+        ...w,
+        _id: w.id,
+        fullName: w.name,
+        branch: w.branch ? { ...w.branch, _id: w.branch.id } : null,
+      }));
       const branchId = currentBranch?._id;
-      sellersList = (data.workers || data || []).filter((w) => {
-        const wBranch = w.branch?._id || w.branch;
+      sellersList = list.filter((w) => {
+        const wBranch = w.branch?._id;
         return !branchId || wBranch === branchId;
       });
 
@@ -2099,11 +2214,7 @@ const SaleModule = (() => {
       if (currentBranch?._id) params.set("branch", currentBranch._id);
       params.set("seller", historyFilters.seller);
 
-      const res = await fetch(`${getServerUrl()}/api/sales?${params}`, {
-        headers: getApiHeaders(),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Xato");
+      const data = await fetchSalesNormalized(params);
 
       const sales = data.sales || [];
 
@@ -2157,8 +2268,9 @@ const SaleModule = (() => {
       const res = await fetch(`${getServerUrl()}/api/sales/${saleId}`, {
         headers: getApiHeaders(),
       });
-      const sale = await res.json();
-      if (!res.ok) throw new Error(sale.message || "Xato");
+      const raw = await res.json();
+      if (!res.ok) throw new Error(raw.error || raw.message || "Xato");
+      const sale = normalizeSale(raw);
 
       if (typeof sendToBackend === "function") {
         sendToBackend({ type: "print-sale-check", payload: sale });
@@ -2199,8 +2311,9 @@ const SaleModule = (() => {
     }
 
     try {
+      // Yangi backend: bekor qilish = qaytarish (/return) — qoldiq tiklanadi
       const res = await fetch(
-        `${getServerUrl()}/api/sales/${_cancelSaleId}/cancel`,
+        `${getServerUrl()}/api/sales/${_cancelSaleId}/return`,
         {
           method: "POST",
           headers: { ...getApiHeaders(), "Content-Type": "application/json" },
@@ -2208,7 +2321,7 @@ const SaleModule = (() => {
         },
       );
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Xato");
+      if (!res.ok) throw new Error(data.error || data.message || "Xato");
 
       showToast("Sotuv bekor qilindi", "success");
       document.getElementById("cancel-confirm-modal").style.display = "none";

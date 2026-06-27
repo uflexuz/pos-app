@@ -84,26 +84,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // Telefon raqamini formatlash
-  const phoneInput = document.getElementById("login-phone");
-  if (phoneInput) {
-    phoneInput.value = "+998";
-    phoneInput.addEventListener("input", formatUzbekPhone);
-    phoneInput.addEventListener("keydown", (e) => {
-      if (e.key === "Backspace") {
-        e.preventDefault();
-        let raw = phoneInput.value.replace(/\D/g, "");
-        if (raw.startsWith("998")) raw = raw.slice(3);
-        raw = raw.slice(0, -1);
-        if (raw.length === 0) {
-          phoneInput.value = "+998";
-          return;
-        }
-        phoneInput.value = raw;
-        formatUzbekPhone({ target: phoneInput });
-      }
-    });
-  }
+  // Login maydoni: username YOKI telefon qabul qiladi (formatlash yo'q)
 
   // Neutralino ishga tushirish
   try {
@@ -619,11 +600,11 @@ async function handleLogin(event) {
   const loginBtnIcon = document.getElementById("login-btn-icon");
   const loginBtnText = document.getElementById("login-btn-text");
 
-  const phone = phoneInput ? extractPhone(phoneInput.value) : "";
+  const identifier = phoneInput ? phoneInput.value.trim() : "";
   const password = passwordInput?.value.trim();
 
-  if (!phone || !password) {
-    showToast("Telefon va parolni kiriting", "warning");
+  if (!identifier || !password) {
+    showToast("Login va parolni kiriting", "warning");
     return;
   }
 
@@ -651,10 +632,10 @@ async function handleLogin(event) {
 
   setLoading(true);
   try {
-    const response = await fetch(`${serverUrl}/api/admin/seller/login`, {
+    const response = await fetch(`${serverUrl}/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone, password }),
+      body: JSON.stringify({ username: identifier, password }),
     });
 
     const contentType = response.headers.get("content-type");
@@ -665,19 +646,20 @@ async function handleLogin(event) {
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.message || "Login xatosi");
+      throw new Error(data.error || data.message || "Login xatosi");
     }
 
-    // Backend returns { worker: { ..., branch } } format
-    const worker = data.seller || data.worker;
-    const branch = data.branch || worker?.branch;
-    if (!worker || !branch) {
+    // Yangi backend: { accessToken, refreshToken, user: { id, name, username, role, branch } }
+    const u = data.user;
+    const branch = u?.branch;
+    if (!u || !branch) {
       throw new Error("Ma'lumotlar topilmadi");
     }
 
-    currentUser = worker;
-    currentBranch = branch;
-    currentToken = data.token;
+    // Adapter: app ichida _id va fullName ishlatiladi
+    currentUser = { ...u, _id: u.id, fullName: u.name, username: u.username };
+    currentBranch = { ...branch, _id: branch.id };
+    currentToken = data.accessToken;
 
     // Auth ma'lumotlarini backend settings.json ga saqlash
     try {
@@ -769,7 +751,7 @@ async function refreshUserData() {
   try {
     showToast("Ma'lumotlar yangilanmoqda...", "info");
 
-    const response = await fetch(`${serverUrl}/api/worker/me`, {
+    const response = await fetch(`${serverUrl}/api/auth/me`, {
       method: "GET",
       headers: {
         Authorization: `Bearer ${currentToken}`,
@@ -785,13 +767,14 @@ async function refreshUserData() {
         handleLogout();
         return;
       }
-      throw new Error(data.message || "Xato");
+      throw new Error(data.error || data.message || "Xato");
     }
 
-    // Backend returns { worker: { ..., branch } } format
-    const worker = data.seller || data.worker;
-    currentUser = worker || currentUser;
-    currentBranch = data.branch || worker?.branch || currentBranch;
+    // Yangi backend /api/auth/me: { id, name, username, role, branch }
+    if (data && data.id) {
+      currentUser = { ...data, _id: data.id, fullName: data.name };
+      if (data.branch) currentBranch = { ...data.branch, _id: data.branch.id };
+    }
 
     // Backend settings.json ga yangilash
     try {

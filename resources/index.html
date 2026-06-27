@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>UFLEX POS Printer</title>
+    <title>QOSSOP POS</title>
     <style>
       @font-face {
         font-family: "Material Icons";
@@ -39,7 +39,7 @@
     <div id="titlebar" style="display: none">
       <div class="titlebar-drag">
         <img src="icons/logo.png" alt="Logo" class="titlebar-icon" />
-        <span class="titlebar-title">UFLEX POS Printer</span>
+        <span class="titlebar-title">QOSSOP POS</span>
       </div>
       <div class="window-controls">
         <!-- Connection Status Button -->
@@ -97,17 +97,17 @@
           <div class="login-logo-wrap">
             <img src="icons/logo.png" alt="Logo" class="login-logo" />
           </div>
-          <h2>UFLEX POS Printer</h2>
+          <h2>QOSSOP POS</h2>
           <p>Tizimga kirish uchun ma'lumotlaringizni kiriting</p>
         </div>
         <form id="login-form" class="login-form">
           <div class="form-group">
-            <label for="login-phone">Telefon raqam</label>
+            <label for="login-phone">Login (username yoki telefon)</label>
             <input
-              type="tel"
+              type="text"
               id="login-phone"
-              placeholder="+998 (90) 123-45-67"
-              maxlength="19"
+              placeholder="admin yoki +998901111111"
+              autocomplete="username"
               required
             />
           </div>
@@ -657,7 +657,7 @@
                   <input
                     type="text"
                     id="socket-url"
-                    placeholder="https://pos-system-uflex.up.railway.app"
+                    placeholder="https://qossop-backend-production.up.railway.app"
                   />
                 </div>
                 <div class="button-group">
