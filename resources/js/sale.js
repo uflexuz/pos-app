@@ -316,7 +316,7 @@ const SaleModule = (() => {
             sku: p.barcode || "",
             unit: p.unit || "KG",
             category: normalizeCategoryKey(p.category?.name || ""),
-            image: "",
+            image: p.image_url || "",
             isUnlimited: false,
             tags: [],
           };
@@ -659,7 +659,12 @@ const SaleModule = (() => {
 
     function renderCard(p) {
       const outOfStock = !p.isUnlimited && p.stock <= 0;
-      const imgSrc = p.image ? `${serverUrl}${p.image}` : "";
+      // image_url to'liq URL bo'lsa (http...) to'g'ridan-to'g'ri, aks holda serverUrl qo'shiladi
+      const imgSrc = p.image
+        ? /^https?:\/\//.test(p.image)
+          ? p.image
+          : `${serverUrl}${p.image}`
+        : "";
       return `<div class="sale-product-card${outOfStock ? " out-of-stock" : ""}" data-id="${p.id}">
         ${imgSrc ? `<div class="sp-img"><img src="${imgSrc}" alt="${p.name}" onerror="this.parentElement.style.display='none'" /></div>` : ""}
         <div class="sp-info">
