@@ -20,7 +20,7 @@ const AppStorage = {
 let ws = null;
 let currentSettings = {
   printerIp: "192.168.123.100",
-  socketUrl: "https://pos-system-uflex.up.railway.app",
+  socketUrl: "https://qossop-backend-production.up.railway.app",
 };
 let currentUser = null;
 let currentBranch = null;

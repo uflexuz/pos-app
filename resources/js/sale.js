@@ -122,7 +122,7 @@ const SaleModule = (() => {
     // return 'http://localhost:8080'; // Mahalliy server uchun
     const url =
       (typeof currentSettings !== "undefined" && currentSettings.socketUrl) ||
-      "https://pos-system-uflex.up.railway.app";
+      "https://qossop-backend-production.up.railway.app";
     return url.replace(/\/+$/, "");
   }
 
