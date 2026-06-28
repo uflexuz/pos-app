@@ -306,8 +306,10 @@ const SaleModule = (() => {
         .map((inv) => {
           const p = inv.product || {};
           return {
-            id: inv.id,
-            _id: inv.id,
+            // DOM dataset string qaytargani uchun id'larni string sifatida saqlaymiz
+            // (aks holda card.dataset.id === p.id taqqoslash hech qachon mos kelmaydi)
+            id: String(inv.id),
+            _id: String(inv.id),
             productId: p.id,
             name: (p.name || "N/A").toUpperCase(),
             salePrice: Number(p.sale_price_uzs || 0),
@@ -500,7 +502,7 @@ const SaleModule = (() => {
   function updateQuantity(id, newQty, options = {}) {
     const { keepManualAmount = false, precision = 2 } = options;
     const cart = getActiveCart();
-    const item = cart.items.find((i) => i.id === id);
+    const item = cart.items.find((i) => String(i.id) === String(id));
     if (!item) return false;
 
     const nextQty = precision === 4 ? roundQty4(newQty) : roundQty2(newQty);
@@ -527,7 +529,7 @@ const SaleModule = (() => {
 
   function removeFromCart(id) {
     const cart = getActiveCart();
-    cart.items = cart.items.filter((i) => i.id !== id);
+    cart.items = cart.items.filter((i) => String(i.id) !== String(id));
     renderCart();
   }
 
@@ -680,7 +682,7 @@ const SaleModule = (() => {
     grid.querySelectorAll(".sale-product-card").forEach((card) => {
       card.addEventListener("click", () => {
         const id = card.dataset.id;
-        const product = products.find((p) => p.id === id);
+        const product = products.find((p) => String(p.id) === id);
         if (product && !(product.stock <= 0 && !product.isUnlimited)) {
           const added = addToCart(product);
           if (added) {
@@ -791,7 +793,7 @@ const SaleModule = (() => {
     newCart.linkedOrderId = orderId;
     // Order mahsulotlarini savatga yuklash
     newCart.items = (order.items || []).map((item) => ({
-      id: item.product?._id || item.product,
+      id: String(item.product?._id || item.product),
       productId: item.product?._id || item.product,
       name: item.productName || item.product?.name || "Noma'lum",
       salePrice: item.unitPrice || 0,
