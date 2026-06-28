@@ -875,24 +875,61 @@ function savePrinterSettings(event) {
   showToast("USB rejimida sozlash talab qilinmaydi", "info");
 }
 
-function saveSocketSettings(event) {
+// Server URL'ini normallashtiradi: protokol bo'lmasa https:// qo'shadi,
+// oxiridagi '/' larni olib tashlaydi. (Lokal manzilga http:// qo'yiladi.)
+function normalizeServerUrl(raw) {
+  let url = String(raw || "").trim();
+  if (!url) return "";
+  if (!/^https?:\/\//i.test(url)) {
+    const isLocal = /^(localhost|127\.0\.0\.1|192\.168\.|10\.|0\.0\.0\.0)/i.test(url);
+    url = (isLocal ? "http://" : "https://") + url;
+  }
+  return url.replace(/\/+$/, "");
+}
+
+// Server tirikligini /health endpoint orqali tekshiradi (5s timeout).
+async function pingServer(url) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(`${url}/health`, { signal: controller.signal });
+    clearTimeout(timer);
+    return res.ok;
+  } catch (_e) {
+    return false;
+  }
+}
+
+async function saveSocketSettings(event) {
   if (event) event.preventDefault();
 
-  const url = socketUrlInput?.value.trim();
+  const url = normalizeServerUrl(socketUrlInput?.value);
   if (!url) {
     showToast("Server URL kiriting", "warning");
     return;
   }
 
+  // Normallashtirilgan URL'ni inputga qaytarib ko'rsatamiz.
+  if (socketUrlInput) socketUrlInput.value = url;
+
   const newSettings = { ...currentSettings, socketUrl: url };
   sendToBackend({ type: "save-settings", payload: newSettings });
   currentSettings = newSettings;
+
+  // Saqlangach serverga ulanib ko'ramiz — foydalanuvchiga aniq holatni bildiramiz.
+  showToast("Saqlandi. Server tekshirilmoqda...", "info");
+  const ok = await pingServer(url);
+  showToast(
+    ok ? "Server ulandi ✓" : "Server javob bermadi — URL ni tekshiring",
+    ok ? "success" : "error"
+  );
 }
 
 function connectSocket(event) {
   if (event) event.preventDefault();
 
-  const url = socketUrlInput?.value.trim() || currentSettings.socketUrl;
+  const url =
+    normalizeServerUrl(socketUrlInput?.value) || currentSettings.socketUrl;
   if (!url) {
     showToast("Server URL kiriting", "warning");
     return;
