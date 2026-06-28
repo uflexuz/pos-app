@@ -21,7 +21,7 @@ let ws = null;
 let currentSettings = {
   printerIp: "192.168.123.100",
   // Yangi Railway backend URL'i. Sozlamalar oynasidan o'zgartiriladi.
-  socketUrl: "https://pos-system-backend-production.up.railway.app",
+  socketUrl: "https://pos-system-backend-production-f743.up.railway.app",
 };
 let currentUser = null;
 let currentBranch = null;
