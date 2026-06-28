@@ -1653,7 +1653,8 @@ body {
 
 .sale-toolbar {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: center;
   gap: 8px;
   padding: 10px 12px;
   background: #FFFFFF;
@@ -1665,11 +1666,90 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 1;
   background: var(--bg-input);
   border: 1.5px solid transparent;
   border-radius: 10px;
   padding: 0 14px;
   transition: border-color 0.2s, background 0.2s;
+}
+
+/* Kamera skaner tugmasi */
+.sale-scan-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #FFFFFF;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.sale-scan-btn:hover { background: var(--primary-dark); }
+.sale-scan-btn .material-icons { font-size: 22px; }
+
+/* Kamera skaner overlay */
+.scan-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99998;
+  background: rgba(0,0,0,0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.scan-box {
+  background: #FFFFFF;
+  border-radius: 14px;
+  width: 100%;
+  max-width: 440px;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+}
+.scan-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(0,0,0,0.06);
+}
+.scan-close {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  color: #555;
+}
+.scan-video-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #000;
+}
+.scan-video-wrap video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.scan-frame {
+  position: absolute;
+  inset: 18% 12%;
+  border: 2px solid var(--primary);
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(0,0,0,0.25);
+  pointer-events: none;
+}
+.scan-hint {
+  padding: 12px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: #666;
 }
 
 .sale-search-wrap:focus-within {

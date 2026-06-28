@@ -262,10 +262,13 @@
                   <input
                     type="text"
                     id="sale-search"
-                    placeholder="Mahsulot qidirish..."
+                    placeholder="Mahsulot qidirish yoki skaner..."
                     autocomplete="off"
                   />
                 </div>
+                <button class="sale-scan-btn" id="sale-scan-btn" type="button" title="Kamera bilan skanerlash">
+                  <span class="material-icons">qr_code_scanner</span>
+                </button>
               </div>
               <!-- Categories Bar -->
               <div class="sale-categories" id="sale-categories">
@@ -730,6 +733,24 @@
     </div>
 
     <!-- Neutralino.js -->
+    <!-- Kamera skaner oynasi (QR/barcode) -->
+    <div class="scan-overlay" id="scan-overlay" style="display: none">
+      <div class="scan-box">
+        <div class="scan-header">
+          <span>Skanerlash</span>
+          <button class="scan-close" id="scan-close" type="button">
+            <span class="material-icons">close</span>
+          </button>
+        </div>
+        <div class="scan-video-wrap">
+          <video id="scan-video" muted playsinline></video>
+          <div class="scan-frame"></div>
+        </div>
+        <div class="scan-hint" id="scan-hint">Shtrix-kod yoki QR kodni ramka ichiga tuting</div>
+      </div>
+    </div>
+
+    <script src="js/vendor/zxing-browser.min.js"></script>
     <script src="js/neutralino.js"></script>
     <script src="js/sale.js"></script>
     <script src="js/updater.js"></script>

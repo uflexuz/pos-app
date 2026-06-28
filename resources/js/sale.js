@@ -1558,11 +1558,30 @@ const SaleModule = (() => {
     }
   }
 
-  // ---- Shtrix-kod tinglovchi ----
+  // ---- Skanerlangan kodni qayta ishlash (USB va kamera uchun umumiy) ----
+  function handleScannedCode(code) {
+    const trimmed = (code || "").trim();
+    if (!trimmed) return false;
+    // Shtrix-kod (sku) bo'yicha mahsulotni topamiz
+    const product = products.find((p) => p.sku && p.sku === trimmed);
+    if (!product) {
+      showToast(`Shtrix-kod topilmadi: ${trimmed}`, "error");
+      return false;
+    }
+    const added = addToCart(product);
+    if (added) showToast(`Qo'shildi: ${product.name}`, "success");
+    return added;
+  }
+
+  // ---- USB shtrix-kod skaneri (keyboard-wedge) ----
   let barcodeBuffer = "";
   let barcodeTimer = null;
 
   function handleBarcodeKey(e) {
+    // Kamera skaneri ochiq bo'lsa — USB tinglovchini o'tkazib yuboramiz
+    const scanOv = document.getElementById("scan-overlay");
+    if (scanOv && scanOv.style.display !== "none" && scanOv.style.display !== "") return;
+
     // Faqat sotuv tab aktiv va hech qanday input fokusda bo'lmaganda ishlash
     const activeTab = document.querySelector(".tab-btn.active");
     if (!activeTab || activeTab.dataset.tab !== "sotuv") return;
@@ -1580,13 +1599,7 @@ const SaleModule = (() => {
     if (e.key === "Enter" && barcodeBuffer.length >= 3) {
       const code = barcodeBuffer.trim();
       barcodeBuffer = "";
-      const product = products.find((p) => p.sku === code);
-      if (product) {
-        const added = addToCart(product);
-        if (added) {
-          showToast(`Qo'shildi: ${product.name}`, "success");
-        }
-      }
+      handleScannedCode(code);
       return;
     }
 
@@ -1597,6 +1610,62 @@ const SaleModule = (() => {
         barcodeBuffer = "";
       }, 100);
     }
+  }
+
+  // ---- Kamera skaneri (QR/barcode) — ZXing ----
+  let _zxingControls = null;
+
+  async function openCameraScanner() {
+    const overlay = document.getElementById("scan-overlay");
+    const video = document.getElementById("scan-video");
+    const hint = document.getElementById("scan-hint");
+    if (!overlay || !video) return;
+
+    if (typeof ZXingBrowser === "undefined") {
+      showToast("Skaner kutubxonasi yuklanmadi", "error");
+      return;
+    }
+
+    overlay.style.display = "flex";
+    if (hint) {
+      hint.textContent = "Kamera ishga tushmoqda...";
+      hint.style.color = "";
+    }
+
+    try {
+      const reader = new ZXingBrowser.BrowserMultiFormatReader();
+      _zxingControls = await reader.decodeFromConstraints(
+        { video: { facingMode: { ideal: "environment" } } },
+        video,
+        (result) => {
+          if (result) {
+            const code = result.getText();
+            closeCameraScanner();
+            handleScannedCode(code);
+          }
+        },
+      );
+      if (hint) hint.textContent = "Shtrix-kod yoki QR kodni ramka ichiga tuting";
+    } catch (err) {
+      const msg = (err && err.message) || String(err);
+      if (hint) {
+        hint.textContent = /permission|denied|notallowed/i.test(msg)
+          ? "Kameraga ruxsat berilmadi"
+          : "Kamerani ochib bo'lmadi";
+        hint.style.color = "#e53935";
+      }
+    }
+  }
+
+  function closeCameraScanner() {
+    const overlay = document.getElementById("scan-overlay");
+    try {
+      if (_zxingControls) _zxingControls.stop();
+    } catch (e) {
+      /* ignore */
+    }
+    _zxingControls = null;
+    if (overlay) overlay.style.display = "none";
   }
 
   // ---- Ishga tushirish ----
@@ -1694,8 +1763,20 @@ const SaleModule = (() => {
       });
     }
 
-    // Shtrix-kod tinglovchi
+    // Shtrix-kod tinglovchi (USB skaner)
     document.addEventListener("keydown", handleBarcodeKey);
+
+    // Kamera skaner tugmasi
+    const scanBtn = document.getElementById("sale-scan-btn");
+    if (scanBtn) scanBtn.addEventListener("click", openCameraScanner);
+    const scanCloseBtn = document.getElementById("scan-close");
+    if (scanCloseBtn) scanCloseBtn.addEventListener("click", closeCameraScanner);
+    const scanOverlay = document.getElementById("scan-overlay");
+    if (scanOverlay) {
+      scanOverlay.addEventListener("click", (e) => {
+        if (e.target === scanOverlay) closeCameraScanner();
+      });
+    }
 
     // Dastlabki ko'rsatish
     renderCartTabs();
