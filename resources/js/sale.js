@@ -1614,6 +1614,21 @@ const SaleModule = (() => {
 
   // ---- Kamera skaneri (QR/barcode) — ZXing ----
   let _zxingControls = null;
+  let _zxingLoadPromise = null;
+
+  // ZXing UMD'ni faqat birinchi marta kerak bo'lganda yuklaymiz (startup tez bo'lsin)
+  function ensureZxingLoaded() {
+    if (typeof ZXingBrowser !== "undefined") return Promise.resolve(true);
+    if (_zxingLoadPromise) return _zxingLoadPromise;
+    _zxingLoadPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "js/vendor/zxing-browser.min.js";
+      s.onload = () => resolve(true);
+      s.onerror = () => reject(new Error("ZXing yuklab bo'lmadi"));
+      document.body.appendChild(s);
+    });
+    return _zxingLoadPromise;
+  }
 
   async function openCameraScanner() {
     const overlay = document.getElementById("scan-overlay");
@@ -1621,12 +1636,20 @@ const SaleModule = (() => {
     const hint = document.getElementById("scan-hint");
     if (!overlay || !video) return;
 
-    if (typeof ZXingBrowser === "undefined") {
-      showToast("Skaner kutubxonasi yuklanmadi", "error");
+    overlay.style.display = "flex";
+    if (hint) {
+      hint.textContent = "Skaner yuklanmoqda...";
+      hint.style.color = "";
+    }
+    try {
+      await ensureZxingLoaded();
+    } catch (e) {
+      if (hint) {
+        hint.textContent = "Skaner kutubxonasi yuklanmadi";
+        hint.style.color = "#e53935";
+      }
       return;
     }
-
-    overlay.style.display = "flex";
     if (hint) {
       hint.textContent = "Kamera ishga tushmoqda...";
       hint.style.color = "";
@@ -1659,12 +1682,22 @@ const SaleModule = (() => {
 
   function closeCameraScanner() {
     const overlay = document.getElementById("scan-overlay");
+    const video = document.getElementById("scan-video");
     try {
       if (_zxingControls) _zxingControls.stop();
     } catch (e) {
       /* ignore */
     }
     _zxingControls = null;
+    // MUHIM: kamera oqimini (MediaStream) to'liq to'xtatamiz — aks holda kamera yonib qoladi
+    try {
+      if (video && video.srcObject) {
+        video.srcObject.getTracks().forEach((t) => t.stop());
+        video.srcObject = null;
+      }
+    } catch (e) {
+      /* ignore */
+    }
     if (overlay) overlay.style.display = "none";
   }
 
@@ -1676,12 +1709,14 @@ const SaleModule = (() => {
       ordersRefreshBtn.addEventListener("click", () => fetchPendingOrders());
     }
 
-    // Qidiruv
+    // Qidiruv (debounce — har bosishda emas, to'xtagach filtrlanadi)
     const searchInput = document.getElementById("sale-search");
     if (searchInput) {
+      let _searchTimer = null;
       searchInput.addEventListener("input", (e) => {
         searchQuery = e.target.value;
-        filterProducts();
+        clearTimeout(_searchTimer);
+        _searchTimer = setTimeout(filterProducts, 200);
       });
     }
 
@@ -2828,12 +2863,16 @@ const SaleModule = (() => {
       });
     if (cancelYes) cancelYes.addEventListener("click", cancelSale);
 
-    // Tab switch listener — load history when Tarix tab is opened
+    // Tab switch listener — kerakli ma'lumotni tab ochilganda yuklash
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         if (btn.dataset.tab === "tarix") fetchSaleHistory(1);
+        if (btn.dataset.tab === "buyurtmalar") fetchPendingOrders();
       });
     });
+
+    // Boshlang'ich: ochiq buyurtmalar sonini (badge) yuklash
+    fetchPendingOrders();
   }
 
   async function refresh() {

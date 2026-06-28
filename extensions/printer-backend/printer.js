@@ -155,7 +155,7 @@ function printSaleCheck(data) {
       const device = await connectToPrinter();
       const printer = new escpos.Printer(device);
 
-      const saleNumber = data.saleNumber || "N/A";
+      const saleNumber = String(data.saleNumber || "N/A");
       const branchName = data.branch?.name || "UFLEX POS";
       const createdDate = data.createdAt
         ? moment(data.createdAt).format("DD-MM-YYYY HH:mm:ss")
