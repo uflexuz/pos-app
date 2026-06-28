@@ -20,7 +20,8 @@ const AppStorage = {
 let ws = null;
 let currentSettings = {
   printerIp: "192.168.123.100",
-  socketUrl: "https://qossop-backend-production.up.railway.app",
+  // Yangi Railway backend URL'i. Sozlamalar oynasidan o'zgartiriladi.
+  socketUrl: "https://pos-system-backend-production.up.railway.app",
 };
 let currentUser = null;
 let currentBranch = null;
@@ -632,10 +633,11 @@ async function handleLogin(event) {
 
   setLoading(true);
   try {
-    const response = await fetch(`${serverUrl}/api/auth/login`, {
+    // Backend: POST /api/worker/login  Body: { phone, password }
+    const response = await fetch(`${serverUrl}/api/worker/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: identifier, password }),
+      body: JSON.stringify({ phone: identifier, password }),
     });
 
     const contentType = response.headers.get("content-type");
@@ -645,21 +647,30 @@ async function handleLogin(event) {
 
     const data = await response.json();
 
-    if (!response.ok) {
+    if (!response.ok || data.success === false) {
       throw new Error(data.error || data.message || "Login xatosi");
     }
 
-    // Yangi backend: { accessToken, refreshToken, user: { id, name, username, role, branch } }
-    const u = data.user;
-    const branch = u?.branch;
-    if (!u || !branch) {
+    // Backend javobi: { success, token, worker: { _id, id, fullName, phone, role, branchId, branch:{_id,id,name} } }
+    const u = data.worker;
+    if (!u) {
       throw new Error("Ma'lumotlar topilmadi");
     }
 
+    // branch obyekt yoki branchId (string) bo'lishi mumkin
+    let branch = u.branch;
+    if (!branch || typeof branch === "string") {
+      const bid = (typeof branch === "string" ? branch : u.branchId) || null;
+      branch = bid ? { _id: bid, id: bid, name: "Filial" } : null;
+    }
+    if (!branch) {
+      throw new Error("Sotuvchiga filial biriktirilmagan!");
+    }
+
     // Adapter: app ichida _id va fullName ishlatiladi
-    currentUser = { ...u, _id: u.id, fullName: u.name, username: u.username };
-    currentBranch = { ...branch, _id: branch.id };
-    currentToken = data.accessToken;
+    currentUser = { ...u, _id: u.id || u._id, fullName: u.fullName, username: u.phone };
+    currentBranch = { ...branch, _id: branch.id || branch._id };
+    currentToken = data.token;
 
     // Auth ma'lumotlarini backend settings.json ga saqlash
     try {
@@ -671,8 +682,7 @@ async function handleLogin(event) {
           ...curSettings,
           user: currentUser,
           branch: currentBranch,
-          token: data.accessToken,
-          refreshToken: data.refreshToken,
+          token: data.token,
         }),
       });
     } catch (e) {
@@ -752,7 +762,7 @@ async function refreshUserData() {
   try {
     showToast("Ma'lumotlar yangilanmoqda...", "info");
 
-    const response = await fetch(`${serverUrl}/api/auth/me`, {
+    const response = await fetch(`${serverUrl}/api/worker/me`, {
       method: "GET",
       headers: {
         Authorization: `Bearer ${currentToken}`,
@@ -771,10 +781,16 @@ async function refreshUserData() {
       throw new Error(data.error || data.message || "Xato");
     }
 
-    // Yangi backend /api/auth/me: { id, name, username, role, branch }
-    if (data && data.id) {
-      currentUser = { ...data, _id: data.id, fullName: data.name };
-      if (data.branch) currentBranch = { ...data.branch, _id: data.branch.id };
+    // Backend /api/worker/me: { success, worker: { id, fullName, phone, role, branch } }
+    const w = data.worker;
+    if (w && (w.id || w._id)) {
+      currentUser = { ...w, _id: w.id || w._id, fullName: w.fullName, username: w.phone };
+      let b = w.branch;
+      if (b && typeof b === "object") {
+        currentBranch = { ...b, _id: b.id || b._id };
+      } else if (w.branchId) {
+        currentBranch = { _id: w.branchId, id: w.branchId, name: (currentBranch && currentBranch.name) || "Filial" };
+      }
     }
 
     // Backend settings.json ga yangilash

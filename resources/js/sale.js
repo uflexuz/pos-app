@@ -122,7 +122,7 @@ const SaleModule = (() => {
     // return 'http://localhost:8080'; // Mahalliy server uchun
     const url =
       (typeof currentSettings !== "undefined" && currentSettings.socketUrl) ||
-      "https://qossop-backend-production.up.railway.app";
+      "https://pos-system-backend-production.up.railway.app";
     return url.replace(/\/+$/, "");
   }
 
@@ -163,53 +163,63 @@ const SaleModule = (() => {
       .replace(/'/g, "&#39;");
   }
 
-  // ---- Sotuvni yangi backend (Prisma) formatidan app formatiga moslash ----
+  // ---- Backend sotuv (transformSale, camelCase) -> app/printer formati ----
   function normalizeSale(s) {
+    if (!s) return s;
     const statusMap = {
-      COMPLETED: "completed",
-      RETURNED: "refunded",
-      CANCELLED: "cancelled",
+      completed: "completed",
+      cancelled: "cancelled",
+      refunded: "refunded",
+      open: "pending",
+      pending: "pending",
     };
-    const cash = Number(s.payment_cash_uzs || 0);
-    const card = Number(s.payment_card_uzs || 0);
-    const term = Number(s.payment_terminal_uzs || 0);
-    let paymentType = "cash";
-    if (cash > 0 && card > 0) paymentType = "mixed";
-    else if (card > 0) paymentType = "card";
-    else if (term > 0) paymentType = "terminal";
     return {
-      _id: s.id,
-      saleNumber: s.id,
-      createdAt: s.created_at,
-      saleDate: s.created_at,
-      total: Number(s.grand_total_uzs || 0),
-      status: statusMap[s.status] || "completed",
-      paymentType,
-      seller: s.creator ? { _id: s.creator.id, fullName: s.creator.name } : null,
+      _id: s._id || s.id,
+      saleNumber: s.saleNumber || s._id || s.id,
+      createdAt: s.createdAt,
+      saleDate: s.saleDate || s.createdAt,
+      subtotal: Number(s.subtotal || 0),
+      discount: Number(s.discount || 0),
+      taxAmount: Number(s.taxAmount || 0),
+      total: Number(s.total || 0),
+      status: statusMap[String(s.status || "").toLowerCase()] || s.status || "completed",
+      paymentType: s.paymentType || "cash",
+      paymentDetails: s.paymentDetails || null,
+      branch: s.branch
+        ? { _id: s.branch._id || s.branch.id, name: s.branch.name }
+        : null,
+      seller: s.seller
+        ? { _id: s.seller._id || s.seller.id, fullName: s.seller.fullName }
+        : null,
       items: (s.items || []).map((it) => ({
-        product: {
-          _id: it.product?.id,
-          name: it.product?.name,
-          unit: it.product?.unit,
-        },
-        productName: it.product?.name,
+        product: it.product
+          ? { _id: it.product._id || it.product.id, name: it.product.name, unit: it.product.unit }
+          : null,
+        productName: it.productName || it.product?.name,
         unit: it.product?.unit,
-        quantity: Number(it.qty || 0),
-        unitPrice: Number(it.unit_price_uzs || 0),
-        totalPrice: Number(it.total_uzs || 0),
+        quantity: Number(it.quantity || 0),
+        unitPrice: Number(it.unitPrice || 0),
+        totalPrice: Number(
+          it.totalPrice != null
+            ? it.totalPrice
+            : Number(it.unitPrice || 0) * Number(it.quantity || 0)
+        ),
       })),
     };
   }
 
-  // App param nomlarini backend nomlariga tarjima qilib sotuvlarni oladi
+  // Sotuvlarni backend kontraktidan oladi (GET /api/sales)
   async function fetchSalesNormalized(appParams) {
     const get = (k) => appParams.get(k);
     const p = new URLSearchParams();
     if (get("page")) p.set("page", get("page"));
     if (get("limit")) p.set("limit", get("limit"));
-    if (get("branch")) p.set("branch_id", get("branch"));
-    if (get("startDate")) p.set("from", get("startDate"));
-    if (get("endDate")) p.set("to", get("endDate"));
+    if (get("branch")) p.set("branch", get("branch"));
+    if (get("seller")) p.set("seller", get("seller"));
+    if (get("status")) p.set("status", get("status"));
+    if (get("paymentType")) p.set("paymentType", get("paymentType"));
+    if (get("startDate")) p.set("startDate", get("startDate"));
+    if (get("endDate")) p.set("endDate", get("endDate"));
 
     const res = await fetch(`${getServerUrl()}/api/sales?${p.toString()}`, {
       headers: getApiHeaders(),
@@ -217,24 +227,19 @@ const SaleModule = (() => {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || data.message || "Xato");
 
-    let sales = (data.data || []).map(normalizeSale);
-    const sellerId = get("seller");
-    if (sellerId)
-      sales = sales.filter((s) => String(s.seller?._id) === String(sellerId));
-
-    const totalAmount = sales
-      .filter((s) => s.status !== "cancelled")
-      .reduce((a, b) => a + b.total, 0);
+    // Backend allaqachon app-friendly shaklda qaytaradi:
+    // { sales:[{_id, saleNumber, total, status, paymentType, items[], seller}], statistics, currentPage, totalPages, totalItems }
+    const sales = data.sales || [];
 
     return {
       sales,
       statistics: {
-        totalSales: data.pagination?.total ?? sales.length,
-        totalAmount,
+        totalSales: data.statistics?.totalSales ?? sales.length,
+        totalAmount: data.statistics?.totalAmount ?? 0,
       },
-      currentPage: data.pagination?.page ?? 1,
-      totalPages: data.pagination?.totalPages ?? 1,
-      totalItems: data.pagination?.total ?? sales.length,
+      currentPage: data.currentPage ?? 1,
+      totalPages: data.totalPages ?? 1,
+      totalItems: data.totalItems ?? sales.length,
     };
   }
 
@@ -290,39 +295,48 @@ const SaleModule = (() => {
     renderProductGrid();
 
     try {
+      // Backend: GET /api/inventory/branch/:branchId
+      // -> { products: [{ _id, quantity, product: { _id, name, salePrice, costPrice, sku, barcode, unit, image, category } }] }
       const res = await fetch(
-        `${getServerUrl()}/api/inventory?branch_id=${branch._id}&limit=1000`,
+        `${getServerUrl()}/api/inventory/branch/${branch._id}`,
         { headers: getApiHeaders() },
       );
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data?.error || "Inventar olishda xato");
+        throw new Error(data?.error || data?.message || "Inventar olishda xato");
       }
 
-      // Yangi backend: { data: [{ id, product: { id, name, sale_price_uzs,
-      // cost_price_uzs, barcode, unit, category }, current_qty }] }
-      const invList = Array.isArray(data) ? data : data.data || [];
-      products = invList
-        .map((inv) => {
-          const p = inv.product || {};
-          return {
-            // DOM dataset string qaytargani uchun id'larni string sifatida saqlaymiz
-            // (aks holda card.dataset.id === p.id taqqoslash hech qachon mos kelmaydi)
-            id: String(inv.id),
-            _id: String(inv.id),
-            productId: p.id,
-            name: (p.name || "N/A").toUpperCase(),
-            salePrice: Number(p.sale_price_uzs || 0),
-            costPrice: Number(p.cost_price_uzs || 0),
-            stock: Number(inv.current_qty || 0),
-            sku: p.barcode || "",
-            unit: p.unit || "KG",
-            category: normalizeCategoryKey(p.category?.name || ""),
-            image: p.image_url || "",
-            isUnlimited: false,
-            tags: [],
-          };
-        })
+      const invList = data.products || [];
+      // Bir mahsulot bir nechta inventarda bo'lsa, qoldiqlarni birlashtiramiz
+      const byProduct = new Map();
+      invList.forEach((inv) => {
+        const p = inv.product || {};
+        const pid = String(p._id || "");
+        if (!pid) return;
+        if (byProduct.has(pid)) {
+          byProduct.get(pid).stock += Number(inv.quantity || 0);
+          return;
+        }
+        byProduct.set(pid, {
+          id: pid,
+          _id: pid,
+          productId: pid,
+          name: (p.name || "N/A").toUpperCase(),
+          salePrice: Number(p.salePrice || 0),
+          costPrice: Number(p.costPrice || 0),
+          stock: Number(inv.quantity || 0),
+          // Skaner barcode YOKI sku bo'yicha topadi
+          sku: p.barcode || p.sku || "",
+          barcode: p.barcode || "",
+          internalSku: p.sku || "",
+          unit: p.unit || "dona",
+          category: normalizeCategoryKey(p.category || p.categoryDetails?.key || ""),
+          image: p.image || "",
+          isUnlimited: false,
+          tags: [],
+        });
+      });
+      products = Array.from(byProduct.values())
         .sort((a, b) => {
           if (a.isUnlimited && !b.isUnlimited) return -1;
           if (!a.isUnlimited && b.isUnlimited) return 1;
@@ -376,44 +390,41 @@ const SaleModule = (() => {
 
   async function createSale(saleData) {
     try {
-      // App formati -> yangi backend formati (Prisma)
+      // App formati -> backend formati. ID'lar STRING. Narxni backend product'dan oladi.
       const items = (saleData.items || []).map((i) => ({
-        product_id: Number(i.productId),
-        qty: Number(i.quantity),
-        unit_price_uzs: Number(i.unitPrice || 0),
+        productId: String(i.productId),
+        quantity: Number(i.quantity),
       }));
-      const total = items.reduce((s, i) => s + i.qty * i.unit_price_uzs, 0);
 
       const body = {
-        branch_id: Number(saleData.branchId),
+        branchId: saleData.branchId ? String(saleData.branchId) : null,
         items,
-        note: saleData.notes || "Sotuv POS orqali",
+        notes: saleData.notes || "Sotuv POS orqali",
       };
+      if (saleData.sellerId) body.sellerId = String(saleData.sellerId);
 
       // Ochiq (draft) buyurtma — to'lovsiz saqlanadi, keyin yopiladi
       if (saleData.open) {
-        body.status = "OPEN";
-        const res = await fetch(`${getServerUrl()}/api/sales`, {
-          method: "POST",
-          headers: getApiHeaders(),
-          body: JSON.stringify(body),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || data.message || "Xato");
-        return { success: true, data: { sale: { ...data, _id: data.id, saleNumber: String(data.id) } } };
-      }
-
-      // To'lov usulini moslash
-      const pt = saleData.paymentType;
-      if (pt === "mixed" && saleData.paymentDetails) {
-        body.payment_cash_uzs = Number(saleData.paymentDetails.cash || 0);
-        body.payment_card_uzs = Number(saleData.paymentDetails.card || 0);
-      } else if (pt === "card") {
-        body.payment_card_uzs = total;
-      } else if (pt === "terminal") {
-        body.payment_terminal_uzs = total;
+        body.status = "open";
       } else {
-        body.payment_cash_uzs = total; // default: naqd
+        body.discount = Number(saleData.discount || 0);
+        body.discountType = saleData.discountType || "amount";
+        body.tax = !!saleData.tax;
+        body.taxPercent = Number(saleData.taxPercent || 0);
+        if (saleData.taxAmount != null) body.taxAmount = Number(saleData.taxAmount);
+        if (saleData.saleDate) body.saleDate = saleData.saleDate;
+        if (saleData.customerId) body.customerId = String(saleData.customerId);
+
+        // To'lov turi: backend faqat cash/card/mixed qabul qiladi
+        let pt = saleData.paymentType || "cash";
+        if (pt === "terminal") pt = "card";
+        body.paymentType = pt;
+        if (pt === "mixed" && saleData.paymentDetails) {
+          body.paymentDetails = {
+            cash: Number(saleData.paymentDetails.cash || 0),
+            card: Number(saleData.paymentDetails.card || 0),
+          };
+        }
       }
 
       const res = await fetch(`${getServerUrl()}/api/sales`, {
@@ -422,22 +433,12 @@ const SaleModule = (() => {
         body: JSON.stringify(body),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || data.message || "Xato");
+      if (!res.ok || data.success === false) {
+        throw new Error(data.error || data.message || "Xato");
+      }
 
-      // Backend javobini app kutgan shaklga moslash
-      const sale = {
-        ...data,
-        _id: data.id,
-        saleNumber: data.id,
-        total: Number(data.grand_total_uzs || total),
-        items: (data.items || []).map((it) => ({
-          product: { _id: it.product_id, name: it.product?.name },
-          productName: it.product?.name,
-          unitPrice: Number(it.unit_price_uzs || 0),
-          quantity: Number(it.qty || 0),
-        })),
-      };
-      return { success: true, data: { sale } };
+      // Backend javobi: { success, sale } — sale allaqachon app kutgan shaklda (transformSale)
+      return { success: true, data: { sale: data.sale || data } };
     } catch (err) {
       return { success: false, error: err.message };
     }
@@ -2961,15 +2962,15 @@ const SaleModule = (() => {
   async function fetchPendingOrders() {
     try {
       const params = new URLSearchParams();
-      if (currentBranch?._id) params.set("branch_id", currentBranch._id);
+      if (currentBranch?._id) params.set("branch", currentBranch._id);
       const res = await fetch(
         `${getServerUrl()}/api/sales/pending?${params.toString()}`,
         { headers: getApiHeaders() },
       );
       if (!res.ok) throw new Error("pending fetch failed");
       const data = await res.json();
-      // Backend app-friendly shaklda qaytaradi: [{_id, saleNumber, total, status, items[]}]
-      pendingOrdersList = Array.isArray(data) ? data : data.data || [];
+      // Backend: { orders: [{_id, saleNumber, total, status, items[]}] }
+      pendingOrdersList = Array.isArray(data) ? data : data.orders || data.sales || [];
     } catch (e) {
       pendingOrdersList = [];
     }
@@ -3700,7 +3701,9 @@ const SaleModule = (() => {
 
   async function closeSale(saleId, paymentType, paymentDetails, extras) {
     try {
-      const body = { paymentType };
+      // Backend faqat cash/card/mixed qabul qiladi
+      const pt = paymentType === "terminal" ? "card" : paymentType;
+      const body = { paymentType: pt };
       if (paymentDetails) body.paymentDetails = paymentDetails;
       if (extras) {
         body.discount = extras.discount;
