@@ -183,15 +183,36 @@ async function handleUIMessage(message) {
     case "print-sale-check":
       try {
         await printer.printSaleCheck(payload);
-        sendToUI({ 
-          type: "print-sale-check-result", 
-          data: { success: true } 
+        sendToUI({
+          type: "print-sale-check-result",
+          data: { success: true }
         });
       } catch (error) {
-        sendToUI({ 
-          type: "print-sale-check-result", 
-          data: { success: false, error: error.message } 
+        sendToUI({
+          type: "print-sale-check-result",
+          data: { success: false, error: error.message }
         });
+      }
+      break;
+
+    case "test-print":
+      try {
+        await printer.printTestPage();
+        sendToUI({ type: "test-print-result", data: { success: true } });
+        setPrinterStatus("connected");
+      } catch (error) {
+        sendToUI({ type: "test-print-result", data: { success: false, error: error.message } });
+        setPrinterStatus("error", error.message);
+      }
+      break;
+
+    case "list-printers":
+      try {
+        const printers = await printer.listWindowsPrinters();
+        const auto = await printer.autoDetectWindowsPrinter();
+        sendToUI({ type: "list-printers-result", data: { printers, auto } });
+      } catch (error) {
+        sendToUI({ type: "list-printers-result", data: { printers: [], auto: null, error: error.message } });
       }
       break;
 
@@ -262,6 +283,27 @@ app.post("/api/printer/open-drawer", async (req, res) => {
 // Diagnostika: ulangan USB qurilmalar ro'yxati (VID:PID)
 app.get("/api/printer/usb-devices", (req, res) => {
   res.json({ devices: printer.listUsbDevices() });
+});
+
+// Test sahifasini chop etish — printer fizik ishlayotganini tekshirish.
+app.post("/api/printer/test-print", async (req, res) => {
+  try {
+    await printer.printTestPage();
+    res.json({ success: true });
+  } catch (error) {
+    res.json({ success: false, error: error.message });
+  }
+});
+
+// O'rnatilgan Windows printerlar ro'yxati + avtomatik aniqlangan termal printer.
+app.get("/api/printer/printers", async (req, res) => {
+  try {
+    const printers = await printer.listWindowsPrinters();
+    const auto = await printer.autoDetectWindowsPrinter();
+    res.json({ printers, auto });
+  } catch (error) {
+    res.json({ printers: [], auto: null, error: error.message });
+  }
 });
 
 // Start server

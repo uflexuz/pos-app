@@ -37,6 +37,9 @@ let testConnectionBtn, testSaleCheckBtn;
 let printerStatus, printerIpInput, savePrinterSettingsBtn;
 let socketUrlInput, saveSocketSettingsBtn, connectSocketBtn, socketStatus;
 let autoPrintToggle;
+// Printer sozlamalari elementlari
+let testPrintBtn, testDrawerBtn, refreshPrintersBtn;
+let printerModeSelect, printerNameSelect, openDrawerToggle, printerStatusSettings;
 let loginScreen, mainContent, loginForm;
 let userNameSpan, branchNameSpan, logoutBtn;
 let backendStatusEl;
@@ -58,6 +61,15 @@ document.addEventListener("DOMContentLoaded", async () => {
   printerStatus = document.getElementById("printer-status");
   printerIpInput = document.getElementById("printer-ip");
   savePrinterSettingsBtn = document.getElementById("save-printer-settings");
+
+  // Printer sozlamalari
+  testPrintBtn = document.getElementById("test-print-btn");
+  testDrawerBtn = document.getElementById("test-drawer-btn");
+  refreshPrintersBtn = document.getElementById("refresh-printers");
+  printerModeSelect = document.getElementById("printer-mode");
+  printerNameSelect = document.getElementById("printer-name");
+  openDrawerToggle = document.getElementById("open-drawer-toggle");
+  printerStatusSettings = document.getElementById("printer-status-settings");
 
   socketUrlInput = document.getElementById("socket-url");
   saveSocketSettingsBtn = document.getElementById("save-socket-settings");
@@ -287,6 +299,31 @@ function handleBackendMessage(message) {
         showToast("Chek chop etildi", "success");
       } else {
         showToast(`Xato: ${data.error}`, "error");
+      }
+      break;
+
+    case "test-print-result":
+      if (data.success) {
+        showToast("Test chek chiqdi ✓ — printer ishlayapti", "success");
+      } else {
+        showToast(`Test chek xatosi: ${data.error}`, "error");
+      }
+      break;
+
+    case "open-drawer-result":
+      if (data.success) {
+        showToast("Pul yashigi ochildi ✓", "success");
+      } else {
+        showToast(`Yashik xatosi: ${data.error}`, "error");
+      }
+      break;
+
+    case "list-printers-result":
+      if (data.printers && data.printers.length) {
+        const sel = currentSettings.printerName || data.auto || "";
+        setPrinterNameOptions(data.printers, sel);
+      } else if (data.error) {
+        console.warn("Printerlar ro'yxati xatosi:", data.error);
       }
       break;
 
@@ -839,6 +876,34 @@ function updateSettingsUI() {
   if (autoPrintToggle) {
     autoPrintToggle.checked = currentSettings.autoPrint !== false;
   }
+  if (printerModeSelect) {
+    printerModeSelect.value = currentSettings.printerMode || "auto";
+    const grp = document.getElementById("printer-name-group");
+    if (grp) grp.style.display = printerModeSelect.value === "usb" ? "none" : "";
+  }
+  if (openDrawerToggle) {
+    openDrawerToggle.checked = currentSettings.openDrawer !== false;
+  }
+  // Saqlangan printer nomini ro'yxatga qo'shib tanlaymiz va ro'yxatni so'raymiz
+  if (printerNameSelect) {
+    setPrinterNameOptions(
+      currentSettings.printerName ? [currentSettings.printerName] : [],
+      currentSettings.printerName || "",
+    );
+    sendToBackend({ type: "list-printers" });
+  }
+}
+
+// Printer nomi dropdownini to'ldiradi
+function setPrinterNameOptions(printers, selected) {
+  if (!printerNameSelect) return;
+  const opts = ['<option value="">— Avtomatik aniqlash —</option>'];
+  (printers || []).forEach((p) => {
+    const sel = p === selected ? " selected" : "";
+    opts.push(`<option value="${p}"${sel}>${p}</option>`);
+  });
+  printerNameSelect.innerHTML = opts.join("");
+  if (selected) printerNameSelect.value = selected;
 }
 
 // Printer funktsiyalari
@@ -877,10 +942,32 @@ function testSaleCheck(event) {
   sendToBackend({ type: "print-sale-check", payload: testData });
 }
 
+// Test sahifasini chop etish (dedikatsiyalangan test cheki)
+function testPrint(event) {
+  if (event) event.preventDefault();
+  showToast("Test chek chop etilmoqda...", "info");
+  sendToBackend({ type: "test-print" });
+}
+
+// Pul yashigini sinash
+function testDrawer(event) {
+  if (event) event.preventDefault();
+  showToast("Pul yashigi ochilmoqda...", "info");
+  sendToBackend({ type: "open-drawer", payload: { pin: currentSettings.drawerPin || 0 } });
+}
+
+// Printer sozlamalarini saqlash (rejim, printer nomi, pul yashigi)
 function savePrinterSettings(event) {
   if (event) event.preventDefault();
-  // USB rejimida sozlash kerak emas
-  showToast("USB rejimida sozlash talab qilinmaydi", "info");
+  const newSettings = {
+    ...currentSettings,
+    printerMode: printerModeSelect ? printerModeSelect.value : "auto",
+    printerName: printerNameSelect ? printerNameSelect.value : "",
+    openDrawer: openDrawerToggle ? openDrawerToggle.checked : true,
+  };
+  currentSettings = newSettings;
+  sendToBackend({ type: "save-settings", payload: newSettings });
+  showToast("Printer sozlamalari saqlandi ✓", "success");
 }
 
 // Server URL'ini normallashtiradi: protokol bo'lmasa https:// qo'shadi,
@@ -973,6 +1060,24 @@ function updatePrinterStatus(status) {
     }
   }
 
+  // Printer sozlamalari kartochkasidagi status
+  if (printerStatusSettings) {
+    const valEl = printerStatusSettings.querySelector("span:last-child");
+    const dotEl = printerStatusSettings.querySelector(".status-dot");
+    printerStatusSettings.className = "status";
+    if (dotEl) dotEl.className = "status-dot";
+    const map = {
+      connected: ["status-connected", "status-dot-connected", "Ulangan"],
+      connecting: ["status-connecting", "status-dot-connecting", "Ulanmoqda..."],
+      disconnected: ["status-disconnected", "status-dot-disconnected", "Ulanmagan"],
+      error: ["status-error", "status-dot-error", "Xato"],
+    };
+    const [cls, dotCls, text] = map[status] || map.disconnected;
+    printerStatusSettings.classList.add(cls);
+    if (dotEl) dotEl.classList.add(dotCls);
+    if (valEl) valEl.textContent = text;
+  }
+
   // Popup row
   const normalizedStatus = status === "error" ? "disconnected" : status;
   _statusPrinter = normalizedStatus;
@@ -1043,6 +1148,25 @@ function setupEventListeners() {
   }
   if (savePrinterSettingsBtn) {
     savePrinterSettingsBtn.addEventListener("click", savePrinterSettings);
+  }
+  if (testPrintBtn) {
+    testPrintBtn.addEventListener("click", testPrint);
+  }
+  if (testDrawerBtn) {
+    testDrawerBtn.addEventListener("click", testDrawer);
+  }
+  if (refreshPrintersBtn) {
+    refreshPrintersBtn.addEventListener("click", () => {
+      showToast("Printerlar ro'yxati yangilanmoqda...", "info");
+      sendToBackend({ type: "list-printers" });
+    });
+  }
+  if (printerModeSelect) {
+    printerModeSelect.addEventListener("change", () => {
+      // USB rejimida Windows printer nomi kerak emas — maydonni yashiramiz
+      const grp = document.getElementById("printer-name-group");
+      if (grp) grp.style.display = printerModeSelect.value === "usb" ? "none" : "";
+    });
   }
   if (saveSocketSettingsBtn) {
     saveSocketSettingsBtn.addEventListener("click", saveSocketSettings);

@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/neutralinojs/neutralinojs/main/schemas/neutralino.config.schema.json",
   "applicationId": "com.uflex.pos.printer",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "defaultMode": "chrome",
   "port": 0,
   "documentRoot": "/resources/",

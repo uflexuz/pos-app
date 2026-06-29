@@ -4,6 +4,8 @@ const settings = require("./settings");
 const moment = require("moment");
 const path = require("path");
 const fs = require("fs");
+const escposBuilder = require("./escposBuilder");
+const winPrint = require("./winPrint");
 
 // XP-80TC (Xprinter) — USB orqali ulanish
 // Agar bir nechta printer bo'lsa, bu yerda VID/PID ko'rsating.
@@ -232,8 +234,8 @@ function connectToPrinter() {
   });
 }
 
-// USB ulanishini tekshirish
-function testConnection() {
+// USB ulanishini tekshirish (escpos-usb / libusb)
+function testConnectionUSB() {
   return new Promise((resolve, reject) => {
     try {
       const device = findUsbDevice();
@@ -254,173 +256,133 @@ function testConnection() {
   });
 }
 
-// Печать чека для продажи
-function printSaleCheck(data) {
-  return new Promise(async (resolve, reject) => {
-    try {
-      const device = await connectToPrinter();
-      const printer = new escpos.Printer(device);
+// Tanlangan rejimga qarab printer mavjudligini tekshiradi.
+// Windows'da (auto/windows) — printer navbati nomini qidiradi (drayver bilan).
+// Aks holda — escpos-usb (libusb) orqali USB ulanishni tekshiradi.
+async function testConnection() {
+  const s = settings.getSettings();
+  const mode = s.printerMode || "auto";
 
-      const saleNumber = String(data.saleNumber || "N/A");
-      const branchName = data.branch?.name || "UFLEX POS";
-      const createdDate = data.createdAt
-        ? moment(data.createdAt).format("DD-MM-YYYY HH:mm:ss")
-        : moment().format("DD-MM-YYYY HH:mm:ss");
-
-      const items = (data.items || []).map((item) => ({
-        name: item.productName || item.product?.name || "Mahsulot",
-        quantity: item.quantity || 1,
-        unitPrice: item.unitPrice || 0,
-        totalPrice: item.totalPrice || 0,
-      }));
-
-      const subtotal = data.subtotal || 0;
-      const discount = data.discount || 0;
-      const discountType = data.discountType || "amount";
-      const tax = data.tax || false;
-      const taxAmount = data.taxAmount || 0;
-      const taxPercent = data.taxPercent || 12;
-      const total = data.total || 0;
-      const paymentType = data.paymentType || "cash";
-      const paymentDetails = data.paymentDetails || {};
-
-      await printLogo(printer);
-
-      printer.align("ct").style("b");
-      printer.text(`${branchName} #${saleNumber.slice(-4)}`);
-      printer.text(`${createdDate}`);
-      printer.drawLine();
-
-      printer.align("lt");
-      printer.text("MAHSULOTLAR:");
-      printer.text("");
-
-      items.forEach((item, index) => {
-        const productLine = formatLineSpaceBetween(
-          `${index + 1}. ${item.name}`,
-          `${item.quantity}x`,
-        );
-        printer.text(productLine);
-
-        const priceLine = formatLineSpaceBetween(
-          `${formatNumber(item.unitPrice)} so'm`,
-          `${formatNumber(item.totalPrice)} so'm`,
-        );
-        printer.text(priceLine);
-      });
-
-      printer.text("");
-      printer.drawLine();
-
-      const subtotalLine = formatLineSpaceBetween(
-        "Jami:",
-        `${formatNumber(subtotal)} so'm`,
+  if (winPrint.isWindows && mode !== "usb") {
+    const name = s.printerName || (await winPrint.autoDetectPrinter());
+    if (name) return true; // Windows printer navbati topildi
+    if (mode === "windows") {
+      throw new Error(
+        "Windows printer topilmadi. Sozlamalarda printer nomini tanlang yoki Xprinter drayverini o'rnating.",
       );
-      printer.text(subtotalLine);
-
-      if (discount > 0) {
-        const discountValue =
-          discountType === "percent"
-            ? `${discount}%`
-            : `${formatNumber(discount)} so'm`;
-        const discountLine = formatLineSpaceBetween(
-          `Chegirma (${discountValue}):`,
-          `-${formatNumber(
-            discountType === "percent" ? (subtotal * discount) / 100 : discount,
-          )} so'm`,
-        );
-        printer.text(discountLine);
-      }
-
-      if (tax && taxAmount > 0) {
-        const taxLine = formatLineSpaceBetween(
-          `Xizmat haqi (${taxPercent}%):`,
-          `+${formatNumber(taxAmount)} so'm`,
-        );
-        printer.text(taxLine);
-      }
-
-      printer.drawLine();
-
-      printer.align("ct");
-      printer.raw(Buffer.from([0x1b, 0x21, 0x30]));
-      printer.text("JAMI TO'LOV:");
-      printer.text(`${formatNumber(total)} so'm`);
-      printer.raw(Buffer.from([0x1b, 0x21, 0x00]));
-
-      printer.drawLine();
-
-      printer.align("lt");
-      let paymentTypeText = "";
-      switch (paymentType) {
-        case "cash":
-          paymentTypeText = "Naqd pul";
-          break;
-        case "card":
-          paymentTypeText = "Plastik karta";
-          break;
-        case "mixed":
-          paymentTypeText = "Aralash to'lov";
-          break;
-        default:
-          paymentTypeText = "Naqd pul";
-      }
-
-      printer.text(`To'lov turi: ${paymentTypeText}`);
-
-      if (paymentType === "mixed") {
-        if (paymentDetails.cash > 0) {
-          const cashLine = formatLineSpaceBetween(
-            "Naqd:",
-            `${formatNumber(paymentDetails.cash)} so'm`,
-          );
-          printer.text(cashLine);
-        }
-        if (paymentDetails.card > 0) {
-          const cardLine = formatLineSpaceBetween(
-            "Karta:",
-            `${formatNumber(paymentDetails.card)} so'm`,
-          );
-          printer.text(cardLine);
-        }
-      }
-
-      printer.drawLine();
-      printer.align("ct");
-
-      // Pul yashigini ochish (cash drawer) — chek chiqishida.
-      // Sozlamada o'chirilmagan bo'lsa (openDrawer !== false) va to'lov
-      // naqd/aralash bo'lsa yashik ochiladi. drawerPin: 0 (Pin2) yoki 5 (Pin5).
-      const drawerSettings = settings.getSettings();
-      const drawerEnabled = drawerSettings.openDrawer !== false;
-      const cashPayment = paymentType === "cash" || paymentType === "mixed";
-      if (drawerEnabled && (cashPayment || drawerSettings.openDrawer === "always")) {
-        openCashDrawer(printer, drawerSettings.drawerPin);
-      }
-
-      // Звуковой сигнал
-      printer.raw(Buffer.from([0x07]));
-      printer.raw(Buffer.from([0x1b, 0x42, 0x02, 0x03]));
-
-      printer.cut().close(() => {
-        console.log("Sale check printed successfully");
-        resolve(true);
-      });
-    } catch (error) {
-      console.error("Error printing sale check:", error);
-      reject(error);
     }
+    // auto: spooler topilmadi — USB'ni sinaymiz
+  }
+  return testConnectionUSB();
+}
+
+// Baytlarni (Buffer) USB orqali printerga yuboradi (escpos-usb raw write).
+function sendBufferUSB(buffer) {
+  return new Promise((resolve, reject) => {
+    let device;
+    try {
+      device = findUsbDevice();
+    } catch (e) {
+      return reject(e);
+    }
+    const timeout = setTimeout(() => {
+      reject(new Error("USB printer ulanish vaqti tugadi"));
+    }, 10000);
+
+    device.open((err) => {
+      if (err) {
+        clearTimeout(timeout);
+        return reject(new Error(`USB ochish xatosi: ${err.message}`));
+      }
+      device.write(buffer, (werr) => {
+        clearTimeout(timeout);
+        // Flush uchun qisqa kutib yopamiz
+        setTimeout(() => {
+          try { device.close && device.close(() => {}); } catch (_) {}
+        }, 300);
+        if (werr) reject(new Error(`USB yozish xatosi: ${werr.message}`));
+        else resolve(true);
+      });
+    });
   });
+}
+
+// Baytlarni tanlangan rejim bo'yicha yuboradi:
+//   windows → faqat Windows spooler (printerName/auto)
+//   usb     → faqat escpos-usb
+//   auto    → Windows'da avval spooler, bo'lmasa USB; boshqa OS'da USB
+async function sendBuffer(buffer) {
+  const s = settings.getSettings();
+  const mode = s.printerMode || "auto";
+
+  if (mode === "usb" || !winPrint.isWindows) {
+    return sendBufferUSB(buffer);
+  }
+
+  if (mode === "windows") {
+    const name = s.printerName || (await winPrint.autoDetectPrinter());
+    if (!name) {
+      throw new Error("Windows printer topilmadi. Sozlamalarda printer nomini tanlang.");
+    }
+    return winPrint.printRaw(name, buffer);
+  }
+
+  // auto (Windows): avval spooler (printer nomi bor/aniqlansa), bo'lmasa USB
+  let name = s.printerName;
+  if (!name) {
+    try { name = await winPrint.autoDetectPrinter(); } catch (_) {}
+  }
+  if (name) {
+    try {
+      return await winPrint.printRaw(name, buffer);
+    } catch (e) {
+      console.warn("Spooler chop etish xato, USB sinaladi:", e.message);
+    }
+  }
+  return sendBufferUSB(buffer);
+}
+
+// Test sahifasini chop etadi — printer fizik ishlayotganini tekshirish uchun.
+async function printTestPage() {
+  const s = settings.getSettings();
+  const buffer = escposBuilder.buildTestPage({
+    branchName: s.branch?.name || "UFLEX POS",
+  });
+  await sendBuffer(buffer);
+  console.log("Test sahifa chop etildi");
+  return true;
+}
+
+// Sotuv chekini chop etadi (RAW ESC/POS buffer -> USB yoki Windows spooler).
+async function printSaleCheck(data) {
+  const s = settings.getSettings();
+  const paymentType = data.paymentType || "cash";
+  const drawerEnabled = s.openDrawer !== false;
+  const cashPayment = paymentType === "cash" || paymentType === "mixed";
+  const openDrawer = drawerEnabled && (cashPayment || s.openDrawer === "always");
+
+  const { buffer } = escposBuilder.buildSaleReceipt(data, {
+    openDrawer,
+    drawerPin: s.drawerPin,
+  });
+
+  await sendBuffer(buffer);
+  console.log("Sotuv cheki chop etildi:", data.saleNumber);
+  return true;
 }
 
 module.exports = {
   connectToPrinter,
   printSaleCheck,
+  printTestPage,
   testConnection,
+  sendBuffer,
   formatNumber,
   formatLineSpaceBetween,
   printLogo,
   openCashDrawer,
   openDrawerOnly,
   listUsbDevices,
+  listWindowsPrinters: winPrint.listPrinters,
+  autoDetectWindowsPrinter: winPrint.autoDetectPrinter,
 };
