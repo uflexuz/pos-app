@@ -306,7 +306,10 @@ const SaleModule = (() => {
       unit: p.unit || "dona",
       category: normalizeCategoryKey(p.category || p.categoryDetails?.key || ""),
       image: p.image || "",
-      isUnlimited: false,
+      // Qoldiq nazorati o'chirilgan: admindan kiritilgan har bir mahsulot app'da
+      // darhol sotiladi (filialga qoldiq kiritish shart emas). Qoldiq faqat
+      // ma'lumot uchun ko'rsatiladi, sotuvni bloklamaydi.
+      isUnlimited: true,
       tags: [],
     };
   }
