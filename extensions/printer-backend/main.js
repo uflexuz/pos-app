@@ -199,6 +199,19 @@ async function handleUIMessage(message) {
       socketManager.setBranch(payload);
       break;
 
+    case "open-drawer":
+      try {
+        await printer.openDrawerOnly(payload?.pin);
+        sendToUI({ type: "open-drawer-result", data: { success: true } });
+      } catch (error) {
+        sendToUI({ type: "open-drawer-result", data: { success: false, error: error.message } });
+      }
+      break;
+
+    case "list-usb":
+      sendToUI({ type: "list-usb-result", data: { devices: printer.listUsbDevices() } });
+      break;
+
     default:
       console.log("Unknown message type:", type);
   }
@@ -234,6 +247,21 @@ app.post("/api/printer/print-sale", async (req, res) => {
   } catch (error) {
     res.json({ success: false, error: error.message });
   }
+});
+
+// Pul yashigini ochish (test/qo'lda). Body: { pin: 0 | 5 }
+app.post("/api/printer/open-drawer", async (req, res) => {
+  try {
+    await printer.openDrawerOnly(req.body?.pin);
+    res.json({ success: true });
+  } catch (error) {
+    res.json({ success: false, error: error.message });
+  }
+});
+
+// Diagnostika: ulangan USB qurilmalar ro'yxati (VID:PID)
+app.get("/api/printer/usb-devices", (req, res) => {
+  res.json({ devices: printer.listUsbDevices() });
 });
 
 // Start server

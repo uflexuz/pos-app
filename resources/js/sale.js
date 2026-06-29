@@ -287,62 +287,88 @@ const SaleModule = (() => {
     }
   }
 
+  // Katalog mahsulotidan (yoki inventar mahsulotidan) app formatidagi yozuv quradi
+  function buildProductEntry(p, stock) {
+    const pid = String(p._id || p.id || "");
+    if (!pid) return null;
+    return {
+      id: pid,
+      _id: pid,
+      productId: pid,
+      name: (p.name || "N/A").toUpperCase(),
+      salePrice: Number(p.salePrice || 0),
+      costPrice: Number(p.costPrice || 0),
+      stock: Number(stock || 0),
+      // Skaner barcode YOKI sku bo'yicha topadi
+      sku: p.barcode || p.sku || "",
+      barcode: p.barcode || "",
+      internalSku: p.sku || "",
+      unit: p.unit || "dona",
+      category: normalizeCategoryKey(p.category || p.categoryDetails?.key || ""),
+      image: p.image || "",
+      isUnlimited: false,
+      tags: [],
+    };
+  }
+
   async function fetchProducts() {
     const branch = currentBranch;
-    if (!branch?._id) return;
 
     loading = true;
     renderProductGrid();
 
     try {
-      // Backend: GET /api/inventory/branch/:branchId
-      // -> { products: [{ _id, quantity, product: { _id, name, salePrice, costPrice, sku, barcode, unit, image, category } }] }
-      const res = await fetch(
-        `${getServerUrl()}/api/inventory/branch/${branch._id}`,
-        { headers: getApiHeaders() },
-      );
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error || data?.message || "Inventar olishda xato");
+      const base = getServerUrl();
+      const headers = getApiHeaders();
+
+      // 1) BUTUN katalog (admin'dagidek barcha mahsulotlar) — GET /api/products
+      // 2) Filial qoldig'i (stock) — GET /api/inventory/branch/:id (ixtiyoriy)
+      // Ikkalasini parallel yuklaymiz.
+      const catalogReq = fetch(`${base}/api/products`, { headers });
+      const stockReq = branch?._id
+        ? fetch(`${base}/api/inventory/branch/${branch._id}`, { headers }).catch(() => null)
+        : Promise.resolve(null);
+
+      const [catalogRes, stockRes] = await Promise.all([catalogReq, stockReq]);
+
+      // Qoldiq xaritasi: productId -> umumiy soni
+      const stockMap = new Map();
+      if (stockRes && stockRes.ok) {
+        try {
+          const sdata = await stockRes.json();
+          (sdata.products || []).forEach((inv) => {
+            const ip = inv.product || {};
+            const pid = String(ip._id || ip.id || "");
+            if (!pid) return;
+            stockMap.set(pid, (stockMap.get(pid) || 0) + Number(inv.quantity || 0));
+          });
+        } catch (_) {
+          /* qoldiqsiz davom etamiz */
+        }
       }
 
-      const invList = data.products || [];
-      // Bir mahsulot bir nechta inventarda bo'lsa, qoldiqlarni birlashtiramiz
+      const catalogData = await catalogRes.json();
+      if (!catalogRes.ok) {
+        throw new Error(
+          catalogData?.error || catalogData?.message || "Mahsulotlarni olishda xato",
+        );
+      }
+
+      // /api/products massiv qaytaradi; ehtimol {products:[]} formatida ham bo'lishi mumkin
+      const list = Array.isArray(catalogData)
+        ? catalogData
+        : catalogData.products || [];
+
       const byProduct = new Map();
-      invList.forEach((inv) => {
-        const p = inv.product || {};
-        const pid = String(p._id || "");
-        if (!pid) return;
-        if (byProduct.has(pid)) {
-          byProduct.get(pid).stock += Number(inv.quantity || 0);
-          return;
-        }
-        byProduct.set(pid, {
-          id: pid,
-          _id: pid,
-          productId: pid,
-          name: (p.name || "N/A").toUpperCase(),
-          salePrice: Number(p.salePrice || 0),
-          costPrice: Number(p.costPrice || 0),
-          stock: Number(inv.quantity || 0),
-          // Skaner barcode YOKI sku bo'yicha topadi
-          sku: p.barcode || p.sku || "",
-          barcode: p.barcode || "",
-          internalSku: p.sku || "",
-          unit: p.unit || "dona",
-          category: normalizeCategoryKey(p.category || p.categoryDetails?.key || ""),
-          image: p.image || "",
-          isUnlimited: false,
-          tags: [],
-        });
+      list.forEach((p) => {
+        const entry = buildProductEntry(p, stockMap.get(String(p._id || p.id || "")));
+        if (entry && !byProduct.has(entry._id)) byProduct.set(entry._id, entry);
       });
-      products = Array.from(byProduct.values())
-        .sort((a, b) => {
-          if (a.isUnlimited && !b.isUnlimited) return -1;
-          if (!a.isUnlimited && b.isUnlimited) return 1;
-          if (b.stock !== a.stock) return b.stock - a.stock;
-          return a.name.localeCompare(b.name);
-        });
+
+      products = Array.from(byProduct.values()).sort((a, b) => {
+        if (b.stock !== a.stock) return b.stock - a.stock;
+        return a.name.localeCompare(b.name);
+      });
 
       renderCategories();
       filterProducts();

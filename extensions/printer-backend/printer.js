@@ -11,23 +11,129 @@ const fs = require("fs");
 const XP80TC_VID = 0x0483;
 const XP80TC_PID = 0x5743;
 
+// Ko'p uchraydigan Xprinter / ESC-POS termo printer VID:PID juftliklari.
+// Aniq juftlik topilmasa, shu ro'yxatdagilarni ham sinab ko'ramiz.
+const KNOWN_PRINTER_IDS = [
+  [0x0483, 0x5743], // XP-80 (STMicroelectronics)
+  [0x0483, 0x5740], // STM variant
+  [0x0416, 0x5011], // Winbond (ba'zi Xprinter)
+  [0x0fe6, 0x811e], // ICS Advent / generic POS
+  [0x28e9, 0x0289], // GigaDevice (Xprinter)
+  [0x6868, 0x0500], // generic
+  [0x0471, 0x0055], // Philips/generic
+  [0x1fc9, 0x2016], // NXP
+];
+
+// Diagnostika: ulangan barcha USB qurilmalarni (VID:PID) ro'yxatlaydi.
+// Windows'da libusb FAQAT WinUSB/libusbK drayveri o'rnatilgan qurilmalarni
+// ko'radi — agar ro'yxat bo'sh bo'lsa, demak drayver muammosi (Zadig kerak).
+function listUsbDevices() {
+  try {
+    const usb = require("usb");
+    const devices = (usb.getDeviceList && usb.getDeviceList()) || [];
+    return devices.map((d) => {
+      const desc = d.deviceDescriptor || {};
+      const hex = (n) => "0x" + Number(n || 0).toString(16).padStart(4, "0");
+      return {
+        vid: hex(desc.idVendor),
+        pid: hex(desc.idProduct),
+        class: desc.bDeviceClass,
+      };
+    });
+  } catch (e) {
+    return [];
+  }
+}
+
 function findUsbDevice() {
-  // Avval aniq XP80TC ni qidirish
+  // 1) Aniq XP80TC juftligi
   try {
     return new escpos.USB(XP80TC_VID, XP80TC_PID);
-  } catch (e) {
-    // Topa olmasa, har qanday ulangan ESC/POS USB printerni qidirish
-    const list = escpos.USB.findPrinter();
-    if (!list || list.length === 0) {
-      throw new Error("USB printer topilmadi. Kabelni tekshiring.");
-    }
-    return new escpos.USB();
+  } catch (_) {
+    /* keyingi usulga o'tamiz */
   }
+
+  // 2) escpos-usb avtomatik printer qidiruvi (interface class 7)
+  try {
+    const list = escpos.USB.findPrinter();
+    if (list && list.length > 0) {
+      const d = list[0].deviceDescriptor || {};
+      console.log(
+        `Printer topildi (auto): VID=0x${Number(d.idVendor || 0).toString(16)} ` +
+        `PID=0x${Number(d.idProduct || 0).toString(16)}`
+      );
+      return new escpos.USB();
+    }
+  } catch (_) {
+    /* keyingi usulga o'tamiz */
+  }
+
+  // 3) Ma'lum VID:PID juftliklarini birma-bir sinash
+  for (const [vid, pid] of KNOWN_PRINTER_IDS) {
+    try {
+      const dev = new escpos.USB(vid, pid);
+      console.log(`Printer topildi (known list): VID=0x${vid.toString(16)} PID=0x${pid.toString(16)}`);
+      return dev;
+    } catch (_) {
+      /* keyingisini sinaymiz */
+    }
+  }
+
+  // 4) Topilmadi — diagnostika bilan aniq xato beramiz
+  const all = listUsbDevices();
+  const listStr = all.length
+    ? all.map((d) => `${d.vid}:${d.pid}`).join(", ")
+    : "(libusb hech qanday qurilma ko'rmadi)";
+  console.error("USB printer topilmadi. Ko'ringan USB qurilmalar:", listStr);
+  throw new Error(
+    "USB printer topilmadi. " +
+    (all.length === 0
+      ? "Windows libusb qurilmani ko'rmayapti — printerga WinUSB drayver kerak (Zadig). "
+      : `Ko'ringan qurilmalar: ${listStr}. `) +
+    "Kabel va drayverni tekshiring."
+  );
 }
 
 // Функция форматирования чисел
 function formatNumber(num) {
   return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
+
+// Pul yashigini (cash drawer) ochish — ESC/POS "drawer kick" komandasi.
+// Yashik printerning RJ11/RJ12 (DK) portiga ulangan bo'lishi kerak.
+// Komanda: ESC p m t1 t2  =>  0x1B 0x70 m t1 t2
+//   m  — qaysi pin: 0 = Pin 2 (ko'pchilik Xprinter), 1 = Pin 5
+//   t1 — impuls vaqti (on),  t2 — pauza (off); birlik = 2ms
+function openCashDrawer(printer, pin) {
+  // pin 5 yoki 1 berilsa -> 0x01, aks holda standart 0x00 (Pin 2)
+  const m = pin === 5 || pin === 1 ? 0x01 : 0x00;
+  try {
+    // Asosiy komanda (ESC p)
+    printer.raw(Buffer.from([0x1b, 0x70, m, 0x32, 0xff]));
+    // Ba'zi Xprinter modellari uchun zaxira komanda (DLE DC4)
+    printer.raw(Buffer.from([0x10, 0x14, 0x01, 0x00, 0x05]));
+  } catch (e) {
+    console.error("Cash drawer komandasi yuborilmadi:", e.message);
+  }
+}
+
+// Faqat pul yashigini ochish (mahsulotsiz) — sinab ko'rish/qo'lda ochish uchun
+function openDrawerOnly(pin) {
+  return new Promise(async (resolve, reject) => {
+    try {
+      const device = await connectToPrinter();
+      const printer = new escpos.Printer(device);
+      openCashDrawer(printer, pin);
+      // raw komandalar yuborilishi uchun close() bilan flush qilamiz
+      printer.close(() => {
+        console.log("Cash drawer ochildi (qo'lda)");
+        resolve(true);
+      });
+    } catch (error) {
+      console.error("Cash drawer ochish xatosi:", error.message);
+      reject(error);
+    }
+  });
 }
 
 // Функция для выравнивания текста (space-between)
@@ -282,6 +388,16 @@ function printSaleCheck(data) {
       printer.drawLine();
       printer.align("ct");
 
+      // Pul yashigini ochish (cash drawer) — chek chiqishida.
+      // Sozlamada o'chirilmagan bo'lsa (openDrawer !== false) va to'lov
+      // naqd/aralash bo'lsa yashik ochiladi. drawerPin: 0 (Pin2) yoki 5 (Pin5).
+      const drawerSettings = settings.getSettings();
+      const drawerEnabled = drawerSettings.openDrawer !== false;
+      const cashPayment = paymentType === "cash" || paymentType === "mixed";
+      if (drawerEnabled && (cashPayment || drawerSettings.openDrawer === "always")) {
+        openCashDrawer(printer, drawerSettings.drawerPin);
+      }
+
       // Звуковой сигнал
       printer.raw(Buffer.from([0x07]));
       printer.raw(Buffer.from([0x1b, 0x42, 0x02, 0x03]));
@@ -304,4 +420,7 @@ module.exports = {
   formatNumber,
   formatLineSpaceBetween,
   printLogo,
+  openCashDrawer,
+  openDrawerOnly,
+  listUsbDevices,
 };

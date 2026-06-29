@@ -7,6 +7,10 @@ const DEFAULT_SETTINGS = {
   socketUrl: "https://pos-system-backend-production-f743.up.railway.app",
   language: "uz",
   autoPrint: true,
+  // Pul yashigi (cash drawer): true = naqd/aralash to'lovda ochiladi,
+  // "always" = har doim, false = umuman ochilmaydi. drawerPin: 0 (Pin2) yoki 5 (Pin5).
+  openDrawer: true,
+  drawerPin: 0,
   user: null,
   branch: null,
   token: null,
