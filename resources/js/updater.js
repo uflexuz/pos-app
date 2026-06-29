@@ -3,7 +3,7 @@
 // Manifest GitHub Releases'da turadi: update-manifest.json
 
 const UPDATE_MANIFEST_URL =
-  "https://github.com/fozilxonabdusalamov/qossop-app/releases/latest/download/update-manifest.json";
+  "https://github.com/fozilxonabdusalomov/pos-app/releases/latest/download/update-manifest.json";
 
 // Versiyalarni solishtirish (semver-ga o'xshash, oddiy)
 function isNewerVersion(remote, local) {
