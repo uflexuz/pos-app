@@ -94,20 +94,28 @@ function main() {
   console.log('2) Node backend ko\'chirilmoqda...');
   copyDir(path.join(ROOT, 'extensions', 'printer-backend'), BACKEND_DIR);
 
-  // Maxfiy sessiya ma'lumotlarini tozalash
+  // Toza standart settings.json yozamiz (sessiya ma'lumotlarisiz).
+  // settings.json gitignore qilingan — repoda yo'q, shuning uchun uni HAR DOIM
+  // yaratamiz (installer uni onlyifdoesntexist bilan o'rnatadi, yangilashda
+  // mavjud sessiya saqlanadi). socketUrl backend DEFAULT_SETTINGS bilan bir xil.
   const settingsPath = path.join(BACKEND_DIR, 'settings.json');
+  let base = {};
   if (fs.existsSync(settingsPath)) {
-    try {
-      const s = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-      fs.writeFileSync(
-        settingsPath,
-        JSON.stringify({ ...s, user: null, branch: null, token: null }, null, 2)
-      );
-      console.log('   [OK] settings.json tozalandi (token/user/branch -> null)');
-    } catch (e) {
-      console.warn(`   [WARN] settings.json tozalab bo'lmadi: ${e.message}`);
-    }
+    try { base = JSON.parse(fs.readFileSync(settingsPath, 'utf8')); } catch { base = {}; }
   }
+  const cleanSettings = {
+    printerIp: base.printerIp || '192.168.123.100',
+    socketUrl: base.socketUrl || 'https://pos-system-backend-production-f743.up.railway.app',
+    language: base.language || 'uz',
+    autoPrint: base.autoPrint !== false,
+    openDrawer: base.openDrawer !== undefined ? base.openDrawer : true,
+    drawerPin: base.drawerPin || 0,
+    user: null,
+    branch: null,
+    token: null,
+  };
+  fs.writeFileSync(settingsPath, JSON.stringify(cleanSettings, null, 2));
+  console.log('   [OK] standart settings.json yozildi (sessiyasiz)');
   console.log('   [OK] backend tayyor\n');
 
   // 3) node.exe tekshirish / ko'chirish
