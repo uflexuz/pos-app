@@ -132,43 +132,28 @@ async function initializeApp() {
     connectToBackend();
   }, INITIAL_CONNECT_DELAY);
 
-  // Foydalanuvchi tizimga kirganligini tekshirish (backend settings.json dan)
-  try {
-    const settingsRes = await fetch(`${API_URL}/settings`);
-    const savedSettings = await settingsRes.json();
-
-    if (savedSettings.user && savedSettings.branch && savedSettings.token) {
-      currentUser = savedSettings.user;
-      currentBranch = savedSettings.branch;
-      currentToken = savedSettings.token;
-      showMainContent();
-      sendToBackend({ type: "set-branch", payload: currentBranch });
-      setTimeout(() => connectSocket(), 1000);
-    } else {
+  // Foydalanuvchi tizimga kirganligini tekshirish (backend settings.json dan).
+  // Printer-servis sekin ishga tushishi mumkin — shuning uchun bir necha marta
+  // qayta uriniladi. Token topilsa darhol sessiya tiklanadi. Topilmasa ham
+  // login ekranini DARROV ko'rsatmaymiz: WebSocket ulanib "settings" kelganda
+  // restoreSessionFromSettings() qayta urinadi (handleBackendMessage'da).
+  let restored = false;
+  for (let attempt = 0; attempt < 5 && !restored; attempt++) {
+    try {
+      const savedSettings = await (await fetch(`${API_URL}/settings`)).json();
+      restored = restoreSessionFromSettings(savedSettings);
+      if (restored) break;
+      // Sozlama o'qildi, lekin token yo'q — login kerak
       showLoginScreen();
+      break;
+    } catch (e) {
+      // Backend hali tayyor emas — kutib qayta urinamiz
+      await new Promise((r) => setTimeout(r, 1000));
     }
-  } catch (e) {
-    // Backend hali tayyor emas bo'lsa, biroz kutib qayta urinish
-    console.log("Backend not ready, retrying auth check...");
-    setTimeout(async () => {
-      try {
-        const settingsRes = await fetch(`${API_URL}/settings`);
-        const savedSettings = await settingsRes.json();
-        if (savedSettings.user && savedSettings.branch && savedSettings.token) {
-          currentUser = savedSettings.user;
-          currentBranch = savedSettings.branch;
-          currentToken = savedSettings.token;
-          showMainContent();
-          sendToBackend({ type: "set-branch", payload: currentBranch });
-          setTimeout(() => connectSocket(), 1000);
-        } else {
-          showLoginScreen();
-        }
-      } catch {
-        showLoginScreen();
-      }
-    }, 2000);
   }
+  // 5 urinishdan keyin ham backend javob bermasa: login ekranini ko'rsatamiz,
+  // ammo WS ulangach "settings" kelsa sessiya baribir tiklanadi.
+  if (!restored && !currentUser) showLoginScreen();
 
   console.log("App initialized successfully");
 }
@@ -253,6 +238,11 @@ function handleBackendMessage(message) {
     case "settings":
       currentSettings = data;
       updateSettingsUI();
+      // Sessiyani tiklash: printer-servis sekin ishga tushsa, startup'dagi HTTP
+      // tekshiruv login ekranini ko'rsatib qo'yishi mumkin. WebSocket ulanib,
+      // saqlangan sozlamalar kelganda — agar token bor bo'lsa — qayta login
+      // so'ramasdan to'g'ridan-to'g'ri ichkariga kiritamiz.
+      restoreSessionFromSettings(data);
       break;
 
     case "save-settings-result":
@@ -539,6 +529,24 @@ function updateMaximizeIcon() {
 }
 
 // Kirish/Chiqish
+// Saqlangan sozlamalardan (user+branch+token) sessiyani tiklaydi.
+// Allaqachon kirilgan bo'lsa (currentUser bor) — hech narsa qilmaydi.
+// Token bo'lsa — qayta login so'ramasdan ichki ekranni ko'rsatadi.
+// true qaytaradi (tiklandi) yoki false (token yo'q).
+function restoreSessionFromSettings(s) {
+  if (currentUser) return true; // allaqachon kirilgan
+  if (s && s.user && s.branch && s.token) {
+    currentUser = s.user;
+    currentBranch = s.branch;
+    currentToken = s.token;
+    showMainContent();
+    sendToBackend({ type: "set-branch", payload: currentBranch });
+    setTimeout(() => connectSocket(), 1000);
+    return true;
+  }
+  return false;
+}
+
 function showLoginScreen() {
   if (loginScreen) loginScreen.style.display = "flex";
   if (mainContent) mainContent.style.display = "none";

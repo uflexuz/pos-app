@@ -47,8 +47,12 @@ Name: "desktopicon"; Description: "Ish stolida yorliq yaratish"; GroupDescriptio
 [Files]
 ; Neutralino ilovasi + resources.neu (+ WebView2Loader.dll bo'lsa)
 Source: "payload\app\*";     DestDir: "{app}\app";     Flags: recursesubdirs createallsubdirs ignoreversion
-; Node.js backend (node_modules bilan)
-Source: "payload\backend\*"; DestDir: "{app}\backend"; Flags: recursesubdirs createallsubdirs ignoreversion
+; Node.js backend (node_modules bilan). settings.json bundan ISTISNO — chunki
+; unda foydalanuvchi login sessiyasi (token/user/branch) saqlanadi va yangilashda
+; (reinstall) ustidan yozilmasligi kerak. Aks holda har yangilanishda qayta login so'raladi.
+Source: "payload\backend\*"; DestDir: "{app}\backend"; Excludes: "settings.json"; Flags: recursesubdirs createallsubdirs ignoreversion
+; settings.json faqat birinchi o'rnatishda yaratiladi; mavjud bo'lsa tegilmaydi (login saqlanadi).
+Source: "payload\backend\settings.json"; DestDir: "{app}\backend"; Flags: onlyifdoesntexist uninsneveruninstall
 ; Portativ Node.js runtime (faqat node.exe)
 Source: "payload\node\*";    DestDir: "{app}\node";    Flags: recursesubdirs createallsubdirs ignoreversion
 ; Launcher skriptlari va ikonka
