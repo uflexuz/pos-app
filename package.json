@@ -15,6 +15,8 @@
     "setup": "npm install && cd extensions/printer-backend && npm install && cd ../.. && neu update",
     "start": "npm run backend:start & neu run",
     "backend:start": "cd extensions/printer-backend && node main.js",
+    "installer:payload": "npm run build && node installer/build-payload.js",
+    "package:exe": "npm run installer:payload && cd installer && iscc uflex-pos.iss",
     "package": "npm run build && node scripts/create-installer.js",
     "package:portable": "npm run build && node scripts/create-portable.js",
     "package:linux": "npm run build && node scripts/create-installer-linux.js",

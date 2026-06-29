@@ -103,3 +103,89 @@ jobs:
             UFLEX-POS-Printer-Linux-arm64.tar.gz
             resources.neu
             update-manifest.json
+
+  # 2) Windows .exe O'RNATUVCHI (Inno Setup) — bir bosishda install bo'ladigan Setup.exe
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node.js o'rnatish (Windows x64)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Versiyani aniqlash
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -match '^v?(\d+\.\d+\.\d+.*)$') { $ver = $Matches[1] }
+          else { $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version }
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Versiya: $ver"
+
+      - name: package.json / neutralino.config.json versiyasini yangilash
+        shell: pwsh
+        run: |
+          $V = "${{ steps.ver.outputs.version }}"
+          foreach ($f in @('package.json','neutralino.config.json')) {
+            $j = Get-Content $f -Raw | ConvertFrom-Json
+            $j.version = $V
+            $j | ConvertTo-Json -Depth 50 | Set-Content $f -Encoding UTF8
+          }
+
+      - name: Bog'lamlarni o'rnatish (root)
+        run: npm install
+
+      - name: Backend bog'lamlari (Windows native modullar bilan)
+        run: |
+          cd extensions/printer-backend
+          npm install --omit=dev
+
+      - name: Neutralino CLI yangilash + build
+        run: |
+          npx --yes @neutralinojs/neu update
+          npx --yes @neutralinojs/neu build --release
+
+      - name: Installer payload tayyorlash
+        run: node installer/build-payload.js
+
+      - name: Portativ node.exe ni payloadga qo'shish
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path installer/payload/node | Out-Null
+          Copy-Item (Get-Command node).Source installer/payload/node/node.exe -Force
+          Write-Host "node.exe ko'chirildi"
+
+      - name: Inno Setup o'rnatish
+        run: choco install innosetup -y --no-progress
+
+      - name: Setup.exe yasash (iscc)
+        shell: pwsh
+        run: |
+          $V = "${{ steps.ver.outputs.version }}"
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          & "$iscc" "/DMyAppVersion=$V" installer/uflex-pos.iss
+          Get-ChildItem dist/*.exe
+
+      - name: Setup.exe ni versiya bilan nomlash
+        shell: pwsh
+        run: |
+          $V = "${{ steps.ver.outputs.version }}"
+          Copy-Item dist/UFLEX-POS-Setup-x64.exe "dist/UFLEX-POS-Setup-$V-x64.exe" -Force
+
+      # Har qanday ishga tushirishda (tag bo'lmasa ham) yuklab olish mumkin
+      - name: Artefakt sifatida yuklash
+        uses: actions/upload-artifact@v4
+        with:
+          name: UFLEX-POS-Setup-x64
+          path: dist/UFLEX-POS-Setup-*-x64.exe
+
+      # Tag (v*) push bo'lganda — Release'ga ham qo'shish
+      - name: Release'ga Setup.exe qo'shish
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: dist/UFLEX-POS-Setup-*-x64.exe

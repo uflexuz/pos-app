@@ -32,5 +32,6 @@ Thumbs.db
 .env.local
 .env.*.local
 extensions/printer-backend/settings.json
-extensions/printer-backend/settings.json
-extensions/printer-backend/settings.json
+
+# Installer build output (skriptlar/ikonka saqlanadi, faqat payload ignore)
+installer/payload/
