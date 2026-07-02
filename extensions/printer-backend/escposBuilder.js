@@ -101,6 +101,27 @@ class Receipt {
     return this;
   }
 
+  // Native ESC/POS QR (GS ( k, model 2). text latin1 sifatida kodlanadi.
+  // moduleSize: nuqta o'lchami (1..16), odatda 6. Xprinter 80C qo'llab-quvvatlaydi.
+  qr(text, moduleSize = 6) {
+    const data = Buffer.from(toAscii(text), "latin1");
+    const store = data.length + 3;
+    const pL = store & 0xff;
+    const pH = (store >> 8) & 0xff;
+    // Model tanlash (model 2)
+    this.cmd([GS, 0x28, 0x6b, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]);
+    // Modul o'lchami
+    this.cmd([GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x43, moduleSize]);
+    // Xato tuzatish darajasi M (49)
+    this.cmd([GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x45, 0x31]);
+    // Ma'lumotni saqlash
+    this.cmd([GS, 0x28, 0x6b, pL, pH, 0x31, 0x50, 0x30]);
+    this.parts.push(data);
+    // Chop etish
+    this.cmd([GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x51, 0x30]);
+    return this;
+  }
+
   // Qog'ozni kesish (feed + cut): GS V 66 n  (Xprinter 80C qo'llab-quvvatlaydi)
   cut() {
     this.feed(4);
@@ -201,11 +222,10 @@ function buildSaleReceipt(data = {}, opts = {}) {
   }
   r.hr();
 
-  // Jami to'lov (katta shrift)
-  r.align("ct").size(true).bold(true);
-  r.line("JAMI TO'LOV:");
-  r.line(`${formatNumber(total)} so'm`);
-  r.size(false).bold(false);
+  // Jami to'lov (oddiy qator, bold — katta emas)
+  r.align("lt").bold(true);
+  r.row("JAMI TO'LOV:", `${formatNumber(total)} so'm`);
+  r.bold(false);
   r.hr();
 
   // To'lov turi
@@ -220,6 +240,13 @@ function buildSaleReceipt(data = {}, opts = {}) {
 
   r.hr();
   r.align("ct").line("Xaridingiz uchun rahmat!");
+
+  // QR code (chek pastida) — faqat printQr yoqilgan va manzil bo'lsa
+  if (opts.printQr && opts.receiptUrl) {
+    r.feed(1);
+    r.align("ct").qr(opts.receiptUrl, 6);
+  }
+
   r.beep(2, 2);
 
   // Pul yashigini ochish (kesishdan oldin) — naqd/aralash to'lovda yoki "always"

@@ -209,11 +209,6 @@
             <span class="material-icons">point_of_sale</span>
             Sotuv
           </button>
-          <button class="tab-btn" data-tab="buyurtmalar">
-            <span class="material-icons">receipt</span>
-            Buyurtmalar
-            <span class="orders-tab-badge" id="orders-tab-badge" style="display: none">0</span>
-          </button>
           <button class="tab-btn" data-tab="tarix">
             <span class="material-icons">receipt_long</span>
             Tarix
@@ -236,25 +231,6 @@
 
       <!-- Tab Contents -->
       <div class="tab-contents">
-        <!-- Buyurtmalar Tab -->
-        <div id="tab-buyurtmalar" class="tab-content">
-          <div class="orders-page">
-            <div class="orders-page-header">
-              <h2 class="orders-page-title">
-                <span class="material-icons">restaurant</span>
-                Aktiv buyurtmalar
-              </h2>
-              <button class="btn btn-sm btn-outline" id="orders-refresh-btn">
-                <span class="material-icons">refresh</span>
-                Yangilash
-              </button>
-            </div>
-            <div class="orders-grid" id="orders-grid">
-              <!-- Skeleton loader - replaced on data load -->
-            </div>
-          </div>
-        </div>
-
         <!-- Sotuv Tab - Native Sale Layout -->
         <div id="tab-sotuv" class="tab-content active">
           <div class="sale-layout">
@@ -271,9 +247,6 @@
                     autocomplete="off"
                   />
                 </div>
-                <button class="sale-scan-btn" id="sale-scan-btn" type="button" title="Kamera bilan skanerlash">
-                  <span class="material-icons">qr_code_scanner</span>
-                </button>
               </div>
               <!-- Categories Bar -->
               <div class="sale-categories" id="sale-categories">
@@ -345,10 +318,6 @@
 
               <!-- Cart Footer -->
               <div class="cart-footer" id="cart-footer" style="display: none">
-                <button class="btn btn-sale-hold" id="btn-hold" type="button">
-                  <span class="material-icons">bookmark_add</span>
-                  Buyurtma
-                </button>
                 <button class="btn btn-sale-pay" id="btn-pay">
                   <span class="material-icons">credit_card</span>
                   To'lash
@@ -742,40 +711,71 @@
       </div>
     </div>
 
-    <!-- Close Sale Modal (global) -->
-    <div class="sale-modal-overlay" id="close-sale-modal" style="display: none">
-      <div class="sale-modal">
+    <!-- Quick Add Product Modal — noma'lum shtrix-kod skanerlanganda ochiladi -->
+    <div class="sale-modal-overlay" id="quick-add-modal" style="display: none">
+      <div class="sale-modal qa-modal">
         <div class="sale-modal-header">
-          <h3>Buyurtmani yopish</h3>
-          <button class="sale-modal-close" id="close-sale-modal-close">
+          <h3>Yangi mahsulot qo'shish</h3>
+          <button class="sale-modal-close" id="quick-add-close" type="button">
             <span class="material-icons">close</span>
           </button>
         </div>
-        <div class="sale-modal-body" id="close-sale-modal-body">
-          <!-- Filled dynamically -->
+        <div class="sale-modal-body">
+          <form id="quick-add-form" class="qa-form" autocomplete="off">
+            <div class="qa-field">
+              <label for="qa-barcode">Shtrix-kod</label>
+              <input type="text" id="qa-barcode" readonly />
+            </div>
+            <div class="qa-field">
+              <label for="qa-name">Nomi <span class="qa-req">*</span></label>
+              <input type="text" id="qa-name" placeholder="Mahsulot nomi" required />
+            </div>
+            <div class="qa-row">
+              <div class="qa-field">
+                <label for="qa-sale-price">Sotuv narxi <span class="qa-req">*</span></label>
+                <input type="text" id="qa-sale-price" inputmode="numeric" placeholder="0" required />
+              </div>
+              <div class="qa-field">
+                <label for="qa-cost-price">Tan narxi</label>
+                <input type="text" id="qa-cost-price" inputmode="numeric" placeholder="0" />
+              </div>
+            </div>
+            <div class="qa-row">
+              <div class="qa-field">
+                <label for="qa-unit">Birlik</label>
+                <select id="qa-unit">
+                  <option value="dona">dona</option>
+                  <option value="kg">kg</option>
+                  <option value="litr">litr</option>
+                  <option value="metr">metr</option>
+                  <option value="upakovka">upakovka</option>
+                </select>
+              </div>
+              <div class="qa-field">
+                <label for="qa-stock">Boshlang'ich qoldiq</label>
+                <input type="text" id="qa-stock" inputmode="numeric" placeholder="0" />
+              </div>
+            </div>
+            <div class="qa-field">
+              <label for="qa-category">Kategoriya</label>
+              <select id="qa-category">
+                <option value="">— Tanlanmagan —</option>
+              </select>
+            </div>
+            <div class="qa-error" id="qa-error" style="display: none"></div>
+            <div class="qa-actions">
+              <button type="button" class="btn btn-outline" id="qa-cancel">Bekor</button>
+              <button type="submit" class="btn btn-sale-pay" id="qa-save">
+                <span class="material-icons">save</span>
+                Saqlash
+              </button>
+            </div>
+          </form>
         </div>
       </div>
     </div>
 
     <!-- Neutralino.js -->
-    <!-- Kamera skaner oynasi (QR/barcode) -->
-    <div class="scan-overlay" id="scan-overlay" style="display: none">
-      <div class="scan-box">
-        <div class="scan-header">
-          <span>Skanerlash</span>
-          <button class="scan-close" id="scan-close" type="button">
-            <span class="material-icons">close</span>
-          </button>
-        </div>
-        <div class="scan-video-wrap">
-          <video id="scan-video" muted playsinline></video>
-          <div class="scan-frame"></div>
-        </div>
-        <div class="scan-hint" id="scan-hint">Shtrix-kod yoki QR kodni ramka ichiga tuting</div>
-      </div>
-    </div>
-
-    <!-- ZXing (kamera skaner) faqat kerak bo'lganda sale.js tomonidan yuklanadi -->
     <script src="js/neutralino.js"></script>
     <script src="js/sale.js"></script>
     <script src="js/updater.js"></script>

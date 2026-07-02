@@ -364,6 +364,8 @@ async function printSaleCheck(data) {
   const { buffer } = escposBuilder.buildSaleReceipt(data, {
     openDrawer,
     drawerPin: s.drawerPin,
+    printQr: data.printQr !== false,
+    receiptUrl: data.receiptUrl,
   });
 
   await sendBuffer(buffer);

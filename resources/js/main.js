@@ -633,7 +633,6 @@ function showMainContent() {
   // Sotuv modulini ishga tushirish
   if (typeof SaleModule !== "undefined") {
     SaleModule.init();
-    SaleModule.fetchPendingOrders();
   }
 }
 
@@ -1299,7 +1298,6 @@ async function handleRefresh() {
   try {
     await Promise.all([
       SaleModule.refresh(), // sotuv: kategoriyalar va mahsulotlar
-      SaleModule.fetchPendingOrders(),
       SaleModule.fetchSaleHistory(1), // order tarix (1-sahifa)
     ]);
     showToast("Barcha ma'lumotlar yangilandi", "success");
