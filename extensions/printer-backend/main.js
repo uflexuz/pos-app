@@ -338,6 +338,11 @@ server.listen(PORT, "127.0.0.1", () => {
         || (s.branch._id && (s.branch._id === (saleData.branch._id || saleData.branch)));
 
       if (s.autoPrint && isCompleted && sameBranch) {
+        if (saleData.printReceipt === false) {
+          console.log("Chek o'chirilgan (printReceipt=false), chop etilmaydi:", saleData.saleNumber);
+          sendToUI({ type: "auto-print-result", data: { success: true, skipped: true, saleNumber: saleData.saleNumber } });
+          return;
+        }
         console.log("Auto-printing sale check:", saleData.saleNumber);
         printer.printSaleCheck(saleData)
           .then(() => sendToUI({ type: "auto-print-result", data: { success: true, saleNumber: saleData.saleNumber } }))

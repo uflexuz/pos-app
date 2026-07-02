@@ -46,6 +46,8 @@ const SaleModule = (() => {
       discount: false,
       notes: "",
       paymentDetails: { cash: 0, card: 0 },
+      printReceipt: true,
+      printQr: true,
     };
   }
 
@@ -1004,6 +1006,26 @@ const SaleModule = (() => {
           </div>
         </div>
 
+        <div class="pm-row pm-toggle-row">
+          <label class="pm-switch-label">
+            <span class="pm-switch">
+              <input type="checkbox" id="pm-print-toggle" ${cart.printReceipt !== false ? "checked" : ""} />
+              <span class="pm-switch-slider"></span>
+            </span>
+            <span class="pm-switch-text">Chek</span>
+          </label>
+        </div>
+
+        <div class="pm-row pm-toggle-row">
+          <label class="pm-switch-label">
+            <span class="pm-switch">
+              <input type="checkbox" id="pm-qr-toggle" ${cart.printQr !== false ? "checked" : ""} />
+              <span class="pm-switch-slider"></span>
+            </span>
+            <span class="pm-switch-text">QR code</span>
+          </label>
+        </div>
+
         <div class="pm-divider"></div>
 
         <div class="pm-row pm-total-row">
@@ -1072,6 +1094,21 @@ const SaleModule = (() => {
 
   function bindPaymentModalEvents() {
     const cart = getActiveCart();
+
+    // Chek / QR switch'lari (har sotuvda YONIQ, sotuv bilan birga yuboriladi)
+    const printToggle = document.getElementById("pm-print-toggle");
+    if (printToggle) {
+      printToggle.addEventListener("change", (e) => {
+        cart.printReceipt = e.target.checked;
+      });
+    }
+    const qrToggle = document.getElementById("pm-qr-toggle");
+    if (qrToggle) {
+      qrToggle.addEventListener("change", (e) => {
+        cart.printQr = e.target.checked;
+      });
+    }
+
     const discountWrap = document.getElementById("pm-discount-wrap");
     const discountValue = document.getElementById("pm-discount-value");
 
@@ -1311,6 +1348,8 @@ const SaleModule = (() => {
       taxAmount: tax,
       notes: cart.notes || "Sotuv POS orqali",
       saleDate: new Date().toISOString(),
+      printReceipt: cart.printReceipt !== false,
+      printQr: cart.printQr !== false,
     };
     const result = await createSale(saleData);
 
@@ -2299,6 +2338,12 @@ const SaleModule = (() => {
       const raw = await res.json();
       if (!res.ok) throw new Error(raw.error || raw.message || "Xato");
       const sale = normalizeSale(raw);
+
+      // Qayta chop etishda ham QR qo'shamiz (chek har doim chiqadi)
+      const rid = sale.id || sale._id || saleId;
+      sale.receiptUrl = `${getServerUrl()}/r/${rid}`;
+      sale.printReceipt = true;
+      sale.printQr = true;
 
       if (typeof sendToBackend === "function") {
         sendToBackend({ type: "print-sale-check", payload: sale });
