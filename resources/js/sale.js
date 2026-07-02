@@ -14,9 +14,6 @@ const SaleModule = (() => {
   let carts = [createEmptyCart(0)];
   let activeCartIndex = 0;
 
-  // POS rejimida aktiv buyurtma oqimi ishlatilmaydi.
-  let pendingOrdersList = [];
-
   // Sozlama
   const APP_CONFIG = { taxPercent: 10, maxDiscountPercent: 50 };
 
@@ -49,7 +46,6 @@ const SaleModule = (() => {
       discount: false,
       notes: "",
       paymentDetails: { cash: 0, card: 0 },
-      linkedOrderId: null, // Mavjud buyurtmaga bog'langan
     };
   }
 
@@ -170,8 +166,6 @@ const SaleModule = (() => {
       completed: "completed",
       cancelled: "cancelled",
       refunded: "refunded",
-      open: "pending",
-      pending: "pending",
     };
     return {
       _id: s._id || s.id,
@@ -432,28 +426,23 @@ const SaleModule = (() => {
       };
       if (saleData.sellerId) body.sellerId = String(saleData.sellerId);
 
-      // Ochiq (draft) buyurtma — to'lovsiz saqlanadi, keyin yopiladi
-      if (saleData.open) {
-        body.status = "open";
-      } else {
-        body.discount = Number(saleData.discount || 0);
-        body.discountType = saleData.discountType || "amount";
-        body.tax = !!saleData.tax;
-        body.taxPercent = Number(saleData.taxPercent || 0);
-        if (saleData.taxAmount != null) body.taxAmount = Number(saleData.taxAmount);
-        if (saleData.saleDate) body.saleDate = saleData.saleDate;
-        if (saleData.customerId) body.customerId = String(saleData.customerId);
+      body.discount = Number(saleData.discount || 0);
+      body.discountType = saleData.discountType || "amount";
+      body.tax = !!saleData.tax;
+      body.taxPercent = Number(saleData.taxPercent || 0);
+      if (saleData.taxAmount != null) body.taxAmount = Number(saleData.taxAmount);
+      if (saleData.saleDate) body.saleDate = saleData.saleDate;
+      if (saleData.customerId) body.customerId = String(saleData.customerId);
 
-        // To'lov turi: backend faqat cash/card/mixed qabul qiladi
-        let pt = saleData.paymentType || "cash";
-        if (pt === "terminal") pt = "card";
-        body.paymentType = pt;
-        if (pt === "mixed" && saleData.paymentDetails) {
-          body.paymentDetails = {
-            cash: Number(saleData.paymentDetails.cash || 0),
-            card: Number(saleData.paymentDetails.card || 0),
-          };
-        }
+      // To'lov turi: backend faqat cash/card/mixed qabul qiladi
+      let pt = saleData.paymentType || "cash";
+      if (pt === "terminal") pt = "card";
+      body.paymentType = pt;
+      if (pt === "mixed" && saleData.paymentDetails) {
+        body.paymentDetails = {
+          cash: Number(saleData.paymentDetails.cash || 0),
+          card: Number(saleData.paymentDetails.card || 0),
+        };
       }
 
       const res = await fetch(`${getServerUrl()}/api/sales`, {
@@ -468,24 +457,6 @@ const SaleModule = (() => {
 
       // Backend javobi: { success, sale } — sale allaqachon app kutgan shaklda (transformSale)
       return { success: true, data: { sale: data.sale || data } };
-    } catch (err) {
-      return { success: false, error: err.message };
-    }
-  }
-
-  async function editItemsToOrder(orderId, data) {
-    try {
-      const res = await fetch(
-        `${getServerUrl()}/api/sales/${orderId}/edit-items`,
-        {
-          method: "PUT",
-          headers: getApiHeaders(),
-          body: JSON.stringify(data),
-        },
-      );
-      const result = await res.json();
-      if (!res.ok) throw new Error(result.message || "Xato");
-      return { success: true, data: result };
     } catch (err) {
       return { success: false, error: err.message };
     }
@@ -702,7 +673,7 @@ const SaleModule = (() => {
         <div class="sp-info">
           <div class="sp-name">${p.name}</div>
           <div class="sp-price">${(p.salePrice || 0).toLocaleString()} so'm</div>
-          <div class="sp-stock">${p.isUnlimited ? '<span class="material-icons sp-unlimited-icon">all_inclusive</span>' : `Qoldi: ${p.stock} ${p.unit || ""}`}</div>
+          <div class="sp-stock">Qoldi: ${p.stock} ${p.unit || "dona"}</div>
         </div>
       </div>`;
     }
@@ -735,35 +706,16 @@ const SaleModule = (() => {
     // Label yangilash
     const label = trigger.querySelector(".cart-dropdown-label");
     if (label) {
-      const cart = getActiveCart();
-      if (cart.linkedOrderId) {
-        const order = pendingOrdersList.find(
-          (o) => o._id === cart.linkedOrderId,
-        );
-        const num = order ? order.saleNumber : "";
-        label.textContent = `#${num} (tahrirlash)`;
-      } else {
-        label.textContent = `Savdo ${activeCartIndex + 1}`;
-      }
+      label.textContent = `Savdo ${activeCartIndex + 1}`;
     }
 
     // Menyu elementlari - savatlar
-    let menuHtml = carts
+    menu.innerHTML = carts
       .map((c, i) => {
-        const info = c.linkedOrderId
-          ? (() => {
-              const o = pendingOrdersList.find(
-                (x) => x._id === c.linkedOrderId,
-              );
-              return o ? `#${o.saleNumber}` : "";
-            })()
-          : "";
-        const lbl = c.linkedOrderId ? `${info} (tahrirlash)` : `Savdo ${i + 1}`;
+        const lbl = `Savdo ${i + 1}`;
         return `<div class="cart-dropdown-item${i === activeCartIndex ? " active" : ""}" data-cart="${i}">${lbl}</div>`;
       })
       .join("");
-
-    menu.innerHTML = menuHtml;
 
     // Savat tanlash
     menu.querySelectorAll(".cart-dropdown-item[data-cart]").forEach((item) => {
@@ -775,16 +727,6 @@ const SaleModule = (() => {
       });
     });
 
-    // Aktiv buyurtma tanlash - savatga yuklash
-    menu
-      .querySelectorAll(".cart-dropdown-item[data-order-id]")
-      .forEach((item) => {
-        item.addEventListener("click", () => {
-          dropdown.classList.remove("open");
-          loadOrderIntoCart(item.dataset.orderId);
-        });
-      });
-
     // Trigger click — dropdown ochish/yopish
     trigger.onclick = (e) => {
       e.stopPropagation();
@@ -794,51 +736,6 @@ const SaleModule = (() => {
     if (removeBtn) {
       removeBtn.style.display = carts.length > 1 ? "flex" : "none";
     }
-  }
-
-  // ---- Aktiv buyurtmani savatga yuklash ----
-  function loadOrderIntoCart(orderId) {
-    const order = pendingOrdersList.find((o) => o._id === orderId);
-    if (!order) {
-      showToast("Buyurtma topilmadi!", "error");
-      return;
-    }
-
-    // Agar allaqachon ochilgan bo'lsa, shu cartga o'tish
-    const existingIdx = carts.findIndex((c) => c.linkedOrderId === orderId);
-    if (existingIdx !== -1) {
-      activeCartIndex = existingIdx;
-      renderCartTabs();
-      renderCart();
-      return;
-    }
-
-    // Yangi cart yaratish
-    if (carts.length >= 5) {
-      showToast("Maksimum 5 ta savdo!", "warning");
-      return;
-    }
-
-    const newCart = createEmptyCart(carts.length);
-    newCart.linkedOrderId = orderId;
-    // Order mahsulotlarini savatga yuklash
-    newCart.items = (order.items || []).map((item) => ({
-      id: String(item.product?._id || item.product),
-      productId: item.product?._id || item.product,
-      name: item.productName || item.product?.name || "Noma'lum",
-      salePrice: item.unitPrice || 0,
-      qty: item.quantity || 1,
-      isUnlimited: true,
-      stock: 9999,
-    }));
-    carts.push(newCart);
-    activeCartIndex = carts.length - 1;
-    renderCartTabs();
-    renderCart();
-    showToast(
-      `#${order.saleNumber} buyurtma tahrirlash uchun ochildi`,
-      "success",
-    );
   }
 
   // Dropdown tashqarisiga bosganda yopish
@@ -885,9 +782,8 @@ const SaleModule = (() => {
     // Tugma matnini yangilash
     const payBtn = document.getElementById("btn-pay");
     if (payBtn) {
-      payBtn.innerHTML = cart.linkedOrderId
-        ? '<span class="material-icons">save</span> Saqlash'
-        : '<span class="material-icons">credit_card</span> To\'lash';
+      payBtn.innerHTML =
+        '<span class="material-icons">credit_card</span> To\'lash';
     }
 
     itemsEl.innerHTML = cart.items
@@ -1017,22 +913,6 @@ const SaleModule = (() => {
     const cart = getActiveCart();
     if (cart.items.length === 0) return;
 
-    // Mavjud buyurtmaga qo'shish — to'lov modalsiz
-    if (cart.linkedOrderId) {
-      const payBtn = document.getElementById("btn-pay");
-      if (payBtn) {
-        payBtn.disabled = true;
-        payBtn.innerHTML =
-          '<span class="material-icons spin">sync</span> Saqlanmoqda...';
-      }
-      await completePayment();
-      if (payBtn) {
-        payBtn.disabled = false;
-        payBtn.innerHTML = '<span class="material-icons">save</span> Saqlash';
-      }
-      return;
-    }
-
     if (cart.selectedPaymentMethod === "mixed") {
       const { total } = getCartTotals();
       cart.paymentDetails = { cash: total, card: 0 };
@@ -1087,25 +967,6 @@ const SaleModule = (() => {
         <div class="pm-row">
           <span>Mahsulotlar jami:</span>
           <span>${subtotal.toLocaleString()} so'm</span>
-        </div>
-
-        <div class="pm-row pm-toggle-row">
-          <label class="pm-switch-label">
-            <span class="pm-switch">
-              <input type="checkbox" id="pm-tax-toggle" ${cart.serviceChargeEnabled ? "checked" : ""} />
-              <span class="pm-switch-slider"></span>
-            </span>
-            <span class="pm-switch-text">Xizmat haqi</span>
-          </label>
-          <div class="pm-tax-right">
-            <input type="number" id="pm-tax-percent" value="${APP_CONFIG.taxPercent}" min="0" max="100" class="pm-small-input" /> %
-            <span class="pm-tax-amount">${tax.toLocaleString()} so'm</span>
-          </div>
-        </div>
-
-        <div class="pm-row">
-          <span>Jami (xizmat haqi bilan):</span>
-          <span class="pm-subtotal-with-tax">${subtotalWithTax.toLocaleString()} so'm</span>
         </div>
 
         <div class="pm-row pm-toggle-row">
@@ -1213,38 +1074,6 @@ const SaleModule = (() => {
     const cart = getActiveCart();
     const discountWrap = document.getElementById("pm-discount-wrap");
     const discountValue = document.getElementById("pm-discount-value");
-
-    const refreshPaymentSummary = () => {
-      const { tax, subtotalWithTax } = getCartTotals();
-      const taxAmountEl = document.querySelector(".pm-tax-amount");
-      if (taxAmountEl) taxAmountEl.textContent = `${tax.toLocaleString()} so'm`;
-
-      const subtotalWithTaxEl = document.querySelector(".pm-subtotal-with-tax");
-      if (subtotalWithTaxEl)
-        subtotalWithTaxEl.textContent = `${subtotalWithTax.toLocaleString()} so'm`;
-
-      updatePaymentTotals();
-    };
-
-    // Soliq almashtirish
-    const taxToggle = document.getElementById("pm-tax-toggle");
-    if (taxToggle) {
-      taxToggle.addEventListener("change", () => {
-        cart.serviceChargeEnabled = taxToggle.checked;
-        refreshPaymentSummary();
-      });
-    }
-
-    // Soliq foizi
-    const taxPercent = document.getElementById("pm-tax-percent");
-    if (taxPercent) {
-      taxPercent.addEventListener("change", () => {
-        APP_CONFIG.taxPercent = parseFloat(taxPercent.value) || 0;
-        cart.serviceChargeEnabled = true;
-        if (taxToggle && !taxToggle.checked) taxToggle.checked = true;
-        refreshPaymentSummary();
-      });
-    }
 
     // Chegirma miqdori
     if (discountValue) {
@@ -1462,79 +1291,41 @@ const SaleModule = (() => {
         '<span class="material-icons spin">sync</span> Saqlanmoqda...';
     }
 
-    let result;
-
-    if (cart.linkedOrderId) {
-      // Mavjud buyurtmani tahrirlash
-      result = await editItemsToOrder(cart.linkedOrderId, {
-        items: cart.items.map((item) => ({
-          productId: item.productId,
-          quantity: item.qty,
-        })),
-      });
-    } else {
-      // Yangi sotuv yaratish
-      const saleData = {
-        branchId: currentBranch?._id,
-        sellerId: currentUser?._id,
-        items: cart.items.map((item) => ({
-          productId: item.productId,
-          quantity: item.qty,
-          unitPrice: item.salePrice,
-        })),
-        discount: discountAmount,
-        discountType: "amount",
-        paymentType: cart.selectedPaymentMethod,
-        paymentDetails:
-          cart.selectedPaymentMethod === "mixed"
-            ? cart.paymentDetails
-            : undefined,
-        tax: cart.serviceChargeEnabled,
-        taxPercent: APP_CONFIG.taxPercent,
-        taxAmount: tax,
-        notes: cart.notes || "Sotuv POS orqali",
-        saleDate: new Date().toISOString(),
-      };
-      result = await createSale(saleData);
-    }
+    const saleData = {
+      branchId: currentBranch?._id,
+      sellerId: currentUser?._id,
+      items: cart.items.map((item) => ({
+        productId: item.productId,
+        quantity: item.qty,
+        unitPrice: item.salePrice,
+      })),
+      discount: discountAmount,
+      discountType: "amount",
+      paymentType: cart.selectedPaymentMethod,
+      paymentDetails:
+        cart.selectedPaymentMethod === "mixed"
+          ? cart.paymentDetails
+          : undefined,
+      tax: cart.serviceChargeEnabled,
+      taxPercent: APP_CONFIG.taxPercent,
+      taxAmount: tax,
+      notes: cart.notes || "Sotuv POS orqali",
+      saleDate: new Date().toISOString(),
+    };
+    const result = await createSale(saleData);
 
     if (result.success) {
-      const wasLinked = !!cart.linkedOrderId;
-      const linkedId = cart.linkedOrderId;
-
-      if (wasLinked) {
-        // Tahrirlash rejimi — savatni yangilangan order bilan qayta yuklash
-        const updatedSale = result.data.sale;
-        cart.items = (updatedSale.items || []).map((item) => ({
-          id: item.product?._id || item.product,
-          productId: item.product?._id || item.product,
-          name: item.productName || item.product?.name || "Noma'lum",
-          salePrice: item.unitPrice || 0,
-          qty: item.quantity || 1,
-          isUnlimited: true,
-          stock: 9999,
-        }));
-        closePaymentModal();
-        renderCart();
-        renderCartTabs();
-        showToast(
-          `Buyurtma #${updatedSale.saleNumber || ""} saqlandi!`,
-          "success",
-        );
-      } else {
-        // Yangi sotuv — savatni tozalash
-        carts[activeCartIndex] = createEmptyCart(activeCartIndex);
-        closePaymentModal();
-        renderCart();
-        renderCartTabs();
-        showToast(
-          `Sotuv muvaffaqiyatli! Raqam: ${result.data.sale?.saleNumber || ""}`,
-          "success",
-        );
-      }
+      // Yangi sotuv — savatni tozalash
+      carts[activeCartIndex] = createEmptyCart(activeCartIndex);
+      closePaymentModal();
+      renderCart();
+      renderCartTabs();
+      showToast(
+        `Sotuv muvaffaqiyatli! Raqam: ${result.data.sale?.saleNumber || ""}`,
+        "success",
+      );
 
       fetchProducts(); // Qoldiqni yangilash
-      if (wasLinked) fetchPendingOrders(); // Buyurtmalar ro'yxatini yangilash
     } else {
       showToast(`Xatolik: ${result.error}`, "error");
       if (confirmBtn) {
@@ -1545,59 +1336,18 @@ const SaleModule = (() => {
     }
   }
 
-  // ---- Buyurtma sifatida saqlash (ochiq savdo / hold) ----
-  async function holdOrder() {
-    const cart = getActiveCart();
-    if (cart.items.length === 0) {
-      showToast("Savatcha bo'sh!", "error");
-      return;
-    }
-    if (cart.linkedOrderId) {
-      showToast("Bu allaqachon buyurtma — 'Saqlash' tugmasini bosing", "info");
-      return;
-    }
-    const holdBtn = document.getElementById("btn-hold");
-    if (holdBtn) {
-      holdBtn.disabled = true;
-      holdBtn.innerHTML = '<span class="material-icons spin">sync</span>';
-    }
-    const saleData = {
-      branchId: currentBranch?._id,
-      items: cart.items.map((item) => ({
-        productId: item.productId,
-        quantity: item.qty,
-        unitPrice: item.salePrice,
-      })),
-      notes: cart.notes || "Ochiq buyurtma",
-      open: true,
-    };
-    const result = await createSale(saleData);
-    if (holdBtn) {
-      holdBtn.disabled = false;
-      holdBtn.innerHTML = '<span class="material-icons">bookmark_add</span> Buyurtma';
-    }
-    if (result.success) {
-      carts[activeCartIndex] = createEmptyCart(activeCartIndex);
-      renderCart();
-      renderCartTabs();
-      fetchPendingOrders();
-      showToast(
-        `Buyurtma #${result.data.sale?.saleNumber || ""} saqlandi`,
-        "success",
-      );
-    } else {
-      showToast(`Xatolik: ${result.error}`, "error");
-    }
-  }
-
-  // ---- Skanerlangan kodni qayta ishlash (USB va kamera uchun umumiy) ----
+  // ---- Skanerlangan kodni qayta ishlash (USB skaner) ----
   function handleScannedCode(code) {
     const trimmed = (code || "").trim();
     if (!trimmed) return false;
-    // Shtrix-kod (sku) bo'yicha mahsulotni topamiz
-    const product = products.find((p) => p.sku && p.sku === trimmed);
+    // Shtrix-kod (sku YOKI barcode) bo'yicha mahsulotni topamiz
+    const product = products.find(
+      (p) =>
+        (p.sku && p.sku === trimmed) || (p.barcode && p.barcode === trimmed),
+    );
     if (!product) {
-      showToast(`Shtrix-kod topilmadi: ${trimmed}`, "error");
+      // Topilmadi — noma'lum mahsulotni tez qo'shish oynasini ochamiz
+      openQuickAddModal(trimmed);
       return false;
     }
     const added = addToCart(product);
@@ -1610,9 +1360,9 @@ const SaleModule = (() => {
   let barcodeTimer = null;
 
   function handleBarcodeKey(e) {
-    // Kamera skaneri ochiq bo'lsa — USB tinglovchini o'tkazib yuboramiz
-    const scanOv = document.getElementById("scan-overlay");
-    if (scanOv && scanOv.style.display !== "none" && scanOv.style.display !== "") return;
+    // Quick-add oynasi ochiq bo'lsa — USB tinglovchini o'tkazib yuboramiz
+    const qaModal = document.getElementById("quick-add-modal");
+    if (qaModal && qaModal.style.display !== "none" && qaModal.style.display !== "") return;
 
     // Faqat sotuv tab aktiv va hech qanday input fokusda bo'lmaganda ishlash
     const activeTab = document.querySelector(".tab-btn.active");
@@ -1644,103 +1394,159 @@ const SaleModule = (() => {
     }
   }
 
-  // ---- Kamera skaneri (QR/barcode) — ZXing ----
-  let _zxingControls = null;
-  let _zxingLoadPromise = null;
+  // ---- Noma'lum shtrix-kodni tez qo'shish (skanerdan) ----
+  let _quickAddBarcode = "";
 
-  // ZXing UMD'ni faqat birinchi marta kerak bo'lganda yuklaymiz (startup tez bo'lsin)
-  function ensureZxingLoaded() {
-    if (typeof ZXingBrowser !== "undefined") return Promise.resolve(true);
-    if (_zxingLoadPromise) return _zxingLoadPromise;
-    _zxingLoadPromise = new Promise((resolve, reject) => {
-      const s = document.createElement("script");
-      s.src = "js/vendor/zxing-browser.min.js";
-      s.onload = () => resolve(true);
-      s.onerror = () => reject(new Error("ZXing yuklab bo'lmadi"));
-      document.body.appendChild(s);
+  function openQuickAddModal(barcode) {
+    _quickAddBarcode = barcode || "";
+    const modal = document.getElementById("quick-add-modal");
+    if (!modal) return;
+
+    const barcodeInput = document.getElementById("qa-barcode");
+    const nameInput = document.getElementById("qa-name");
+    const salePriceInput = document.getElementById("qa-sale-price");
+    const costPriceInput = document.getElementById("qa-cost-price");
+    const stockInput = document.getElementById("qa-stock");
+    const unitSelect = document.getElementById("qa-unit");
+    const categorySelect = document.getElementById("qa-category");
+    const errorBox = document.getElementById("qa-error");
+
+    if (barcodeInput) barcodeInput.value = _quickAddBarcode;
+    if (nameInput) nameInput.value = "";
+    if (salePriceInput) salePriceInput.value = "";
+    if (costPriceInput) costPriceInput.value = "";
+    if (stockInput) stockInput.value = "";
+    if (unitSelect) unitSelect.value = "dona";
+    if (errorBox) {
+      errorBox.style.display = "none";
+      errorBox.textContent = "";
+    }
+
+    // Kategoriya ro'yxatini backendCategories dan to'ldiramiz
+    if (categorySelect) {
+      const opts = ['<option value="">— Tanlanmagan —</option>'];
+      backendCategories
+        .filter((c) => c.key && c.key !== "all")
+        .forEach((c) => {
+          opts.push(
+            `<option value="${escapeHtml(c.key)}">${escapeHtml(c.label || c.key)}</option>`,
+          );
+        });
+      categorySelect.innerHTML = opts.join("");
+      categorySelect.value = "";
+    }
+
+    modal.style.display = "flex";
+    // Narx maydonlarini formatlash (1234 -> 1 234)
+    [salePriceInput, costPriceInput, stockInput].forEach((el) => {
+      if (!el || el._qaFormatBound) return;
+      el.addEventListener("input", () => {
+        const n = parseAmountInputValue(el.value);
+        el.value = n > 0 ? formatNum(n) : "";
+      });
+      el._qaFormatBound = true;
     });
-    return _zxingLoadPromise;
+    setTimeout(() => nameInput && nameInput.focus(), 50);
   }
 
-  async function openCameraScanner() {
-    const overlay = document.getElementById("scan-overlay");
-    const video = document.getElementById("scan-video");
-    const hint = document.getElementById("scan-hint");
-    if (!overlay || !video) return;
+  function closeQuickAddModal() {
+    const modal = document.getElementById("quick-add-modal");
+    if (modal) modal.style.display = "none";
+    _quickAddBarcode = "";
+  }
 
-    overlay.style.display = "flex";
-    if (hint) {
-      hint.textContent = "Skaner yuklanmoqda...";
-      hint.style.color = "";
-    }
-    try {
-      await ensureZxingLoaded();
-    } catch (e) {
-      if (hint) {
-        hint.textContent = "Skaner kutubxonasi yuklanmadi";
-        hint.style.color = "#e53935";
+  async function submitQuickAdd() {
+    const nameInput = document.getElementById("qa-name");
+    const salePriceInput = document.getElementById("qa-sale-price");
+    const costPriceInput = document.getElementById("qa-cost-price");
+    const stockInput = document.getElementById("qa-stock");
+    const unitSelect = document.getElementById("qa-unit");
+    const categorySelect = document.getElementById("qa-category");
+    const errorBox = document.getElementById("qa-error");
+    const saveBtn = document.getElementById("qa-save");
+
+    const showErr = (msg) => {
+      if (errorBox) {
+        errorBox.textContent = msg;
+        errorBox.style.display = "block";
       }
+    };
+
+    const name = (nameInput?.value || "").trim();
+    const salePrice = parseAmountInputValue(salePriceInput?.value);
+    const costPrice = parseAmountInputValue(costPriceInput?.value);
+    const initialStock = parseAmountInputValue(stockInput?.value);
+    const unit = unitSelect?.value || "dona";
+    const category = categorySelect?.value || "";
+
+    if (!name) {
+      showErr("Mahsulot nomini kiriting!");
+      nameInput && nameInput.focus();
       return;
     }
-    if (hint) {
-      hint.textContent = "Kamera ishga tushmoqda...";
-      hint.style.color = "";
+    if (!(salePrice > 0)) {
+      showErr("Sotuv narxini kiriting!");
+      salePriceInput && salePriceInput.focus();
+      return;
+    }
+
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.innerHTML =
+        '<span class="material-icons spin">sync</span> Saqlanmoqda...';
+    }
+
+    const body = {
+      name,
+      salePrice,
+      costPrice: costPrice > 0 ? costPrice : null,
+      unit,
+      category: category || null,
+      barcode: _quickAddBarcode,
+    };
+    if (initialStock > 0) {
+      body.initialStock = initialStock;
+      if (currentBranch?._id) body.branchId = String(currentBranch._id);
     }
 
     try {
-      const reader = new ZXingBrowser.BrowserMultiFormatReader();
-      _zxingControls = await reader.decodeFromConstraints(
-        { video: { facingMode: { ideal: "environment" } } },
-        video,
-        (result) => {
-          if (result) {
-            const code = result.getText();
-            closeCameraScanner();
-            handleScannedCode(code);
-          }
-        },
-      );
-      if (hint) hint.textContent = "Shtrix-kod yoki QR kodni ramka ichiga tuting";
+      const res = await fetch(`${getServerUrl()}/api/products`, {
+        method: "POST",
+        headers: getApiHeaders(),
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Saqlashda xato");
+      }
+
+      // Yangi mahsulotni lokal katalogga qo'shamiz (keyingi skan topsin)
+      const entry = buildProductEntry(data, initialStock);
+      if (entry) {
+        if (!products.some((p) => p._id === entry._id)) {
+          products.push(entry);
+        }
+        renderCategories();
+        filterProducts();
+      }
+
+      closeQuickAddModal();
+      if (entry) {
+        const added = await addToCart(entry);
+        if (added) showToast(`Qo'shildi: ${entry.name}`, "success");
+      }
     } catch (err) {
-      const msg = (err && err.message) || String(err);
-      if (hint) {
-        hint.textContent = /permission|denied|notallowed/i.test(msg)
-          ? "Kameraga ruxsat berilmadi"
-          : "Kamerani ochib bo'lmadi";
-        hint.style.color = "#e53935";
+      showErr(err.message || "Saqlashda xato");
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = '<span class="material-icons">save</span> Saqlash';
       }
     }
-  }
-
-  function closeCameraScanner() {
-    const overlay = document.getElementById("scan-overlay");
-    const video = document.getElementById("scan-video");
-    try {
-      if (_zxingControls) _zxingControls.stop();
-    } catch (e) {
-      /* ignore */
-    }
-    _zxingControls = null;
-    // MUHIM: kamera oqimini (MediaStream) to'liq to'xtatamiz — aks holda kamera yonib qoladi
-    try {
-      if (video && video.srcObject) {
-        video.srcObject.getTracks().forEach((t) => t.stop());
-        video.srcObject = null;
-      }
-    } catch (e) {
-      /* ignore */
-    }
-    if (overlay) overlay.style.display = "none";
   }
 
   // ---- Ishga tushirish ----
   function init() {
-    // Buyurtmalar sahifasi refresh tugmasi
-    const ordersRefreshBtn = document.getElementById("orders-refresh-btn");
-    if (ordersRefreshBtn) {
-      ordersRefreshBtn.addEventListener("click", () => fetchPendingOrders());
-    }
-
     // Qidiruv (debounce — har bosishda emas, to'xtagach filtrlanadi)
     const searchInput = document.getElementById("sale-search");
     if (searchInput) {
@@ -1810,12 +1616,6 @@ const SaleModule = (() => {
       payBtn.addEventListener("click", openPaymentModal);
     }
 
-    // Buyurtma (hold) tugmasi
-    const holdBtn = document.getElementById("btn-hold");
-    if (holdBtn) {
-      holdBtn.addEventListener("click", holdOrder);
-    }
-
     // To'lov modalini yopish
     const modalClose = document.getElementById("payment-modal-close");
     if (modalClose) {
@@ -1833,15 +1633,26 @@ const SaleModule = (() => {
     // Shtrix-kod tinglovchi (USB skaner)
     document.addEventListener("keydown", handleBarcodeKey);
 
-    // Kamera skaner tugmasi
-    const scanBtn = document.getElementById("sale-scan-btn");
-    if (scanBtn) scanBtn.addEventListener("click", openCameraScanner);
-    const scanCloseBtn = document.getElementById("scan-close");
-    if (scanCloseBtn) scanCloseBtn.addEventListener("click", closeCameraScanner);
-    const scanOverlay = document.getElementById("scan-overlay");
-    if (scanOverlay) {
-      scanOverlay.addEventListener("click", (e) => {
-        if (e.target === scanOverlay) closeCameraScanner();
+    // Tez qo'shish (quick-add) modali — noma'lum shtrix-kod skanerlanganda
+    const qaForm = document.getElementById("quick-add-form");
+    if (qaForm) {
+      qaForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        submitQuickAdd();
+      });
+    }
+    const qaClose = document.getElementById("quick-add-close");
+    if (qaClose) qaClose.addEventListener("click", closeQuickAddModal);
+    const qaCancel = document.getElementById("qa-cancel");
+    if (qaCancel) qaCancel.addEventListener("click", closeQuickAddModal);
+    const qaModal = document.getElementById("quick-add-modal");
+    if (qaModal) {
+      qaModal.addEventListener("click", (e) => {
+        if (e.target === qaModal) closeQuickAddModal();
+      });
+      // Esc bilan yopish
+      qaModal.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeQuickAddModal();
       });
     }
 
@@ -2899,12 +2710,8 @@ const SaleModule = (() => {
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         if (btn.dataset.tab === "tarix") fetchSaleHistory(1);
-        if (btn.dataset.tab === "buyurtmalar") fetchPendingOrders();
       });
     });
-
-    // Boshlang'ich: ochiq buyurtmalar sonini (badge) yuklash
-    fetchPendingOrders();
   }
 
   async function refresh() {
@@ -2919,23 +2726,6 @@ const SaleModule = (() => {
   }
 
   // ---- Skeleton helpers ----
-  function getOrdersSkeleton(count = 6) {
-    return Array(count)
-      .fill(
-        `
-      <div class="skeleton-order-card">
-        <div class="skeleton-header">
-          <div class="skeleton skeleton-line w60"></div>
-          <div class="skeleton skeleton-badge"></div>
-        </div>
-        <div class="skeleton skeleton-line w80"></div>
-        <div class="skeleton skeleton-line w40"></div>
-      </div>
-    `,
-      )
-      .join("");
-  }
-
   function getProductsSkeleton(count = 12) {
     return `<div class="skeleton-product-grid">${Array(count)
       .fill(
@@ -2987,778 +2777,6 @@ const SaleModule = (() => {
       .join("");
   }
 
-  // ---- POS mode: active orders disabled ----
-  async function fetchPendingOrders() {
-    try {
-      const params = new URLSearchParams();
-      if (currentBranch?._id) params.set("branch", currentBranch._id);
-      const res = await fetch(
-        `${getServerUrl()}/api/sales/pending?${params.toString()}`,
-        { headers: getApiHeaders() },
-      );
-      if (!res.ok) throw new Error("pending fetch failed");
-      const data = await res.json();
-      // Backend: { orders: [{_id, saleNumber, total, status, items[]}] }
-      pendingOrdersList = Array.isArray(data) ? data : data.orders || data.sales || [];
-    } catch (e) {
-      pendingOrdersList = [];
-    }
-    renderOrdersPage(pendingOrdersList);
-    renderCartTabs();
-  }
-
-  // ---- Orders Page (alohida tab) ----
-  function renderOrdersPage(orders) {
-    const grid = document.getElementById("orders-grid");
-    const badge = document.getElementById("orders-tab-badge");
-    if (!grid) return;
-
-    if (badge) {
-      if (orders.length > 0) {
-        badge.textContent = orders.length;
-        badge.style.display = "inline-flex";
-      } else {
-        badge.style.display = "none";
-      }
-    }
-
-    if (!orders.length) {
-      grid.innerHTML =
-        '<div class="orders-empty"><span class="material-icons">inbox</span><p>Aktiv buyurtmalar yo\'q</p></div>';
-      return;
-    }
-
-    grid.innerHTML = orders
-      .map((order) => {
-        const statusBadge =
-          order.status === "cancelled"
-            ? '<span class="poc-status-badge"><span class="material-icons">cancel</span>Bekor qilingan</span>'
-            : '<span class="poc-status-badge"><span class="material-icons">check_circle</span>Tugallangan</span>';
-        const itemCount = (order.items || []).length;
-
-        return `
-        <div class="pending-order-card">
-          <div class="poc-header">
-            <span class="poc-number">${order.saleNumber}</span>
-            <span class="poc-sale-num">${order.saleNumber}</span>
-          </div>
-          ${statusBadge}
-          <div class="poc-summary">${itemCount} ta mahsulot</div>
-          <div class="poc-footer">
-            <span class="poc-total">${formatNum(order.total)} so'm</span>
-            <div class="poc-actions">
-              <button class="poc-close-btn oc-close-btn" data-sale-id="${order._id}">
-                <span class="material-icons">check_circle</span>Yopish
-              </button>
-            </div>
-          </div>
-        </div>
-      `;
-      })
-      .join("");
-
-    // "Yopish" tugma handler
-    grid.querySelectorAll(".oc-close-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const saleId = btn.dataset.saleId;
-        const order = orders.find((o) => o._id === saleId);
-        openCloseSaleModal(order);
-      });
-    });
-
-    // Order kartasiga click handler (faqat pending)
-    grid.querySelectorAll(".pending-order-card").forEach((card) => {
-      card.addEventListener("click", (e) => {
-        // Tugmalarga bosilganda modal ochilmasin
-        if (e.target.closest("button")) return;
-        const saleId = card.querySelector("[data-sale-id]")?.dataset?.saleId;
-        const order = orders.find((o) => o._id === saleId);
-        if (order) openOrderEditModal(order);
-      });
-      card.style.cursor = "pointer";
-    });
-  }
-
-  // ---- Buyurtma tahrirlash modali ----
-  function openOrderEditModal(order) {
-    if (!order) return;
-
-    // Modal elementini yaratish yoki topish
-    let modal = document.getElementById("order-edit-modal");
-    if (!modal) {
-      modal = document.createElement("div");
-      modal.id = "order-edit-modal";
-      modal.className = "modal-overlay";
-      document.body.appendChild(modal);
-    }
-
-    // Tahrirlash uchun local items nusxasi
-    let editItems = (order.items || []).map((i) => ({
-      productId: i.product?._id || i.product,
-      name: i.productName || i.product?.name || "",
-      unitPrice: i.unitPrice || 0,
-      quantity: i.quantity || 1,
-    }));
-
-    function renderEditModal() {
-      const total = editItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
-
-      modal.innerHTML = `
-        <div class="oem-content">
-          <div class="oem-header">
-            <div>
-              <span class="oem-title">#${order.saleNumber}</span>
-            </div>
-            <button class="oem-close-btn" id="oem-close">
-              <span class="material-icons">close</span>
-            </button>
-          </div>
-
-          <div class="oem-search-wrap">
-            <span class="material-icons">search</span>
-            <input type="text" id="oem-search" placeholder="Mahsulot qo'shish..." autocomplete="off" />
-            <div class="oem-search-results" id="oem-search-results"></div>
-          </div>
-
-          <div class="oem-items">
-            ${editItems.length === 0 ? '<div class="oem-empty">Mahsulotlar yo\'q</div>' : ""}
-            ${editItems
-              .map(
-                (item, idx) => `
-              <div class="oem-item">
-                <span class="oem-item-name">${item.name}</span>
-                <div class="oem-item-controls">
-                  <button class="oem-qty-btn" data-idx="${idx}" data-action="minus">
-                    <span class="material-icons">remove</span>
-                  </button>
-                  <input type="number" class="oem-qty-input" value="${item.quantity}" min="0.01" step="0.01" data-idx="${idx}" />
-                  <button class="oem-qty-btn" data-idx="${idx}" data-action="plus">
-                    <span class="material-icons">add</span>
-                  </button>
-                </div>
-                <input
-                  type="text"
-                  class="oem-amount-input"
-                  value="${formatAmountInputValue(item.manualAmount > 0 ? item.manualAmount : calcAmountFromQty(item.quantity, item.unitPrice))}"
-                  data-idx="${idx}"
-                  ${Number(item.unitPrice) > 0 ? "" : "disabled"}
-                  inputmode="numeric"
-                  placeholder="Summa"
-                  title="Summa"
-                />
-                <button class="oem-item-del" data-idx="${idx}">
-                  <span class="material-icons">delete</span>
-                </button>
-              </div>
-            `,
-              )
-              .join("")}
-          </div>
-
-          <div class="oem-footer">
-            <span class="oem-total">Jami: ${formatNum(total)} so'm</span>
-            <button class="oem-save-btn" id="oem-save">
-              <span class="material-icons">save</span> Saqlash
-            </button>
-          </div>
-        </div>
-      `;
-
-      modal.style.display = "flex";
-
-      // Close
-      document.getElementById("oem-close").addEventListener("click", () => {
-        modal.style.display = "none";
-      });
-      modal.addEventListener("click", (e) => {
-        if (e.target === modal) modal.style.display = "none";
-      });
-
-      // Qty minus/plus
-      modal.querySelectorAll(".oem-qty-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const idx = parseInt(btn.dataset.idx);
-          const action = btn.dataset.action;
-          const targetItem = editItems[idx];
-          if (!targetItem) return;
-
-          if (
-            Object.prototype.hasOwnProperty.call(targetItem, "manualAmount")
-          ) {
-            delete targetItem.manualAmount;
-          }
-
-          if (action === "minus") {
-            targetItem.quantity = roundQty2(targetItem.quantity - 1);
-            if (targetItem.quantity <= 0) editItems.splice(idx, 1);
-          } else {
-            targetItem.quantity = roundQty2(targetItem.quantity + 1);
-          }
-          renderEditModal();
-        });
-      });
-
-      // Qty input
-      modal.querySelectorAll(".oem-qty-input").forEach((input) => {
-        input.addEventListener("change", (e) => {
-          const idx = parseInt(input.dataset.idx);
-          const val = parseFloat(e.target.value);
-          if (val > 0) {
-            editItems[idx].quantity = roundQty2(val);
-            if (
-              Object.prototype.hasOwnProperty.call(
-                editItems[idx],
-                "manualAmount",
-              )
-            ) {
-              delete editItems[idx].manualAmount;
-            }
-          } else if (val <= 0) {
-            editItems.splice(idx, 1);
-          }
-          renderEditModal();
-        });
-      });
-
-      // Amount input
-      modal.querySelectorAll(".oem-amount-input").forEach((input) => {
-        setupNumericInput(input, (num) => {
-          const idx = parseInt(input.dataset.idx);
-          const item = editItems[idx];
-          if (!item) return;
-          if (num > 0) {
-            item.manualAmount = num;
-          } else if (
-            Object.prototype.hasOwnProperty.call(item, "manualAmount")
-          ) {
-            delete item.manualAmount;
-          }
-        });
-
-        input.addEventListener("change", (e) => {
-          const idx = parseInt(input.dataset.idx);
-          const item = editItems[idx];
-          if (!item) return;
-
-          const unitPrice = Number(item.unitPrice) || 0;
-          const amount = parseAmountInputValue(e.target.value);
-          if (!(amount > 0) || unitPrice <= 0) {
-            if (Object.prototype.hasOwnProperty.call(item, "manualAmount")) {
-              delete item.manualAmount;
-            }
-            input.value = formatAmountInputValue(
-              calcAmountFromQty(item.quantity, unitPrice),
-            );
-            return;
-          }
-
-          item.manualAmount = amount;
-          const nextQty = calcQtyFromAmount(amount, unitPrice);
-          if (nextQty <= 0) {
-            if (Object.prototype.hasOwnProperty.call(item, "manualAmount")) {
-              delete item.manualAmount;
-            }
-            input.value = formatAmountInputValue(
-              calcAmountFromQty(item.quantity, unitPrice),
-            );
-            return;
-          }
-
-          editItems[idx].quantity = nextQty;
-          renderEditModal();
-        });
-      });
-
-      // Delete
-      modal.querySelectorAll(".oem-item-del").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const idx = parseInt(btn.dataset.idx);
-          editItems.splice(idx, 1);
-          renderEditModal();
-        });
-      });
-
-      // Search - mahsulot qo'shish
-      const searchInput = document.getElementById("oem-search");
-      const searchResults = document.getElementById("oem-search-results");
-      searchInput.addEventListener("input", () => {
-        const q = searchInput.value.toLowerCase().trim();
-        if (!q) {
-          searchResults.innerHTML = "";
-          searchResults.style.display = "none";
-          return;
-        }
-        const matches = products
-          .filter((p) => p.name.toLowerCase().includes(q))
-          .slice(0, 8);
-        if (!matches.length) {
-          searchResults.innerHTML = '<div class="oem-sr-empty">Topilmadi</div>';
-          searchResults.style.display = "block";
-          return;
-        }
-        searchResults.innerHTML = matches
-          .map(
-            (p) => `
-          <div class="oem-sr-item" data-id="${p._id}" data-name="${p.name}" data-price="${p.salePrice}">
-            <span>${p.name}</span>
-            <span class="oem-sr-price">${formatNum(p.salePrice)} so'm</span>
-          </div>
-        `,
-          )
-          .join("");
-        searchResults.style.display = "block";
-        searchResults.querySelectorAll(".oem-sr-item").forEach((el) => {
-          el.addEventListener("click", () => {
-            const pid = el.dataset.id;
-            const existing = editItems.find((i) => i.productId === pid);
-            if (existing) {
-              existing.quantity += 1;
-              if (
-                Object.prototype.hasOwnProperty.call(existing, "manualAmount")
-              ) {
-                delete existing.manualAmount;
-              }
-            } else {
-              editItems.push({
-                productId: pid,
-                name: el.dataset.name,
-                unitPrice: parseFloat(el.dataset.price) || 0,
-                quantity: 1,
-              });
-            }
-            searchInput.value = "";
-            searchResults.innerHTML = "";
-            searchResults.style.display = "none";
-            renderEditModal();
-          });
-        });
-      });
-
-      // Save
-      document
-        .getElementById("oem-save")
-        .addEventListener("click", async () => {
-          const saveBtn = document.getElementById("oem-save");
-          if (editItems.length === 0) {
-            showToast("Kamida 1 ta mahsulot kerak!", "warning");
-            return;
-          }
-          saveBtn.disabled = true;
-          saveBtn.innerHTML =
-            '<span class="material-icons spin">sync</span> Saqlanmoqda...';
-          try {
-            const res = await fetch(
-              `${getServerUrl()}/api/sales/${order._id}/edit-items`,
-              {
-                method: "PUT",
-                headers: getApiHeaders(),
-                body: JSON.stringify({
-                  items: editItems.map((i) => ({
-                    productId: i.productId,
-                    quantity: i.quantity,
-                  })),
-                }),
-              },
-            );
-            const data = await res.json();
-            if (!res.ok) {
-              showToast(data.message || "Xato", "error");
-              saveBtn.disabled = false;
-              saveBtn.innerHTML =
-                '<span class="material-icons">save</span> Saqlash';
-            } else {
-              showToast(`#${data.sale?.saleNumber || ""} saqlandi!`, "success");
-              modal.style.display = "none";
-              fetchPendingOrders();
-              fetchProducts();
-            }
-          } catch (err) {
-            showToast("Xato: " + err.message, "error");
-            saveBtn.disabled = false;
-            saveBtn.innerHTML =
-              '<span class="material-icons">save</span> Saqlash';
-          }
-        });
-    }
-
-    renderEditModal();
-  }
-
-  function openCloseSaleModal(order) {
-    if (!order) {
-      showToast("Buyurtma topilmadi", "error");
-      return;
-    }
-    const modal = document.getElementById("close-sale-modal");
-    const body = document.getElementById("close-sale-modal-body");
-    const closeBtn = document.getElementById("close-sale-modal-close");
-    if (!modal || !body) return;
-
-    const itemsRows = (order.items || [])
-      .map(
-        (i) =>
-          `<div class="csm-info-row"><span>${i.productName || "Mahsulot"} × ${i.quantity}</span><span>${formatNum(i.totalPrice)} so'm</span></div>`,
-      )
-      .join("");
-
-    let selectedMethod = "cash";
-    const subtotal = order.subtotal || order.total;
-
-    body.innerHTML = `
-      <div class="csm-info">
-        ${itemsRows}
-        <div class="csm-info-row subtotal">
-          <span>Subtotal:</span>
-          <span>${formatNum(subtotal)} so'm</span>
-        </div>
-      </div>
-      <div class="csm-toggle-section">
-        <div class="csm-toggle-row">
-          <div class="csm-toggle-left">
-            <label class="csm-switch">
-              <input type="checkbox" id="csm-discount-check" ${order.discount ? "checked" : ""} />
-              <span class="csm-switch-slider"></span>
-            </label>
-            <span>Chegirma</span>
-          </div>
-          <div class="csm-toggle-inputs" id="csm-discount-inputs" style="display:${order.discount ? "flex" : "none"}">
-            <input type="text" id="csm-discount" placeholder="0" inputmode="numeric" value="${order.discount ? formatNum(Math.round(order.discount)) : ""}" />
-            <input type="hidden" id="csm-discount-type" value="${order.discountType || "amount"}" />
-            <div class="csm-dropdown" id="csm-discount-type-dd">
-              <div class="csm-dropdown-selected">${(order.discountType || "amount") === "amount" ? "so'm" : "%"}</div>
-              <div class="csm-dropdown-menu">
-                <div class="csm-dropdown-item ${(order.discountType || "amount") === "amount" ? "active" : ""}" data-value="amount">so'm</div>
-                <div class="csm-dropdown-item ${order.discountType === "percent" ? "active" : ""}" data-value="percent">%</div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="csm-toggle-row">
-          <div class="csm-toggle-left">
-            <label class="csm-switch">
-              <input type="checkbox" id="csm-tax-check" ${order.tax !== false ? "checked" : ""} />
-              <span class="csm-switch-slider"></span>
-            </label>
-            <span>Xizmat haqi</span>
-          </div>
-          <div class="csm-toggle-inputs" id="csm-tax-inputs" style="display:${order.tax !== false ? "flex" : "none"}">
-            <input type="hidden" id="csm-tax-percent" value="${order.taxPercent || 10}" />
-            <div class="csm-dropdown" id="csm-tax-percent-dd">
-              <div class="csm-dropdown-selected">${order.taxPercent || 10}%</div>
-              <div class="csm-dropdown-menu">
-                <div class="csm-dropdown-item ${(order.taxPercent || 10) == 5 ? "active" : ""}" data-value="5">5%</div>
-                <div class="csm-dropdown-item ${(order.taxPercent || 10) == 10 ? "active" : ""}" data-value="10">10%</div>
-                <div class="csm-dropdown-item ${(order.taxPercent || 10) == 12 ? "active" : ""}" data-value="12">12%</div>
-                <div class="csm-dropdown-item ${(order.taxPercent || 10) == 15 ? "active" : ""}" data-value="15">15%</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="csm-info-row total" id="csm-total-row">
-        <span>Jami to'lov:</span>
-        <span id="csm-total-value">${formatNum(order.total)} so'm</span>
-      </div>
-      <div class="csm-payment-methods">
-        <div class="csm-method active" data-method="cash">
-          <span class="material-icons">payments</span>Naqd
-        </div>
-        <div class="csm-method" data-method="card">
-          <span class="material-icons">credit_card</span>Karta
-        </div>
-        <div class="csm-method" data-method="mixed">
-          <span class="material-icons">shuffle</span>Aralash
-        </div>
-      </div>
-      <div class="csm-mixed-inputs" id="csm-mixed-inputs" style="display:none">
-        <div>
-          <label>Naqd</label>
-          <input type="text" id="csm-cash" placeholder="0" inputmode="numeric" />
-        </div>
-        <div>
-          <label>Karta</label>
-          <input type="text" id="csm-card" placeholder="0" inputmode="numeric" />
-        </div>
-      </div>
-      <label class="csm-print-toggle" id="csm-print-toggle">
-        <input type="checkbox" id="csm-print-check" />
-        <span class="material-icons">receipt_long</span>
-        <span>Chek chiqarish</span>
-      </label>
-      <button class="btn btn-primary btn-block" id="csm-confirm-btn">
-        <span class="material-icons">check_circle</span>Yopish
-      </button>
-    `;
-
-    // Totalni qayta hisoblash funksiyasi
-    function recalcTotal() {
-      const discountEnabled =
-        document.getElementById("csm-discount-check")?.checked || false;
-      const discountVal = discountEnabled
-        ? parseAmountInputValue(
-            document.getElementById("csm-discount")?.value || 0,
-          )
-        : 0;
-      const discountType =
-        document.getElementById("csm-discount-type")?.value || "amount";
-      const taxEnabled =
-        document.getElementById("csm-tax-check")?.checked || false;
-      const taxPct = parseFloat(
-        document.getElementById("csm-tax-percent")?.value || 10,
-      );
-
-      let total = subtotal;
-      const taxAmt = taxEnabled ? Math.round((subtotal * taxPct) / 100) : 0;
-      total += taxAmt;
-      if (discountType === "percent") {
-        total = total * (1 - discountVal / 100);
-      } else {
-        total -= discountVal;
-      }
-      total = Math.max(0, Math.round(total));
-      const el = document.getElementById("csm-total-value");
-      if (el) el.textContent = formatNum(total) + " so'm";
-    }
-
-    // Switch toggle eventlar
-    const discountCheck = body.querySelector("#csm-discount-check");
-    const discountInputs = body.querySelector("#csm-discount-inputs");
-    if (discountCheck) {
-      discountCheck.addEventListener("change", () => {
-        discountInputs.style.display = discountCheck.checked ? "flex" : "none";
-        if (!discountCheck.checked) {
-          const inp = body.querySelector("#csm-discount");
-          if (inp) inp.value = "";
-        }
-        recalcTotal();
-      });
-    }
-
-    const taxCheck = body.querySelector("#csm-tax-check");
-    const taxInputs = body.querySelector("#csm-tax-inputs");
-    if (taxCheck) {
-      taxCheck.addEventListener("change", () => {
-        taxInputs.style.display = taxCheck.checked ? "flex" : "none";
-        recalcTotal();
-      });
-    }
-
-    // Input eventlar
-    const discountInput = body.querySelector("#csm-discount");
-    if (discountInput) {
-      setupNumericInput(discountInput, () => recalcTotal());
-    }
-
-    // Custom dropdown eventlar
-    body.querySelectorAll(".csm-dropdown").forEach((dd) => {
-      const selected = dd.querySelector(".csm-dropdown-selected");
-      const menu = dd.querySelector(".csm-dropdown-menu");
-      const hiddenInput = dd.previousElementSibling;
-
-      selected.addEventListener("click", (e) => {
-        e.stopPropagation();
-        // Boshqa ochiq dropdownlarni yopish
-        body.querySelectorAll(".csm-dropdown-menu.open").forEach((m) => {
-          if (m !== menu) m.classList.remove("open");
-        });
-        menu.classList.toggle("open");
-      });
-
-      dd.querySelectorAll(".csm-dropdown-item").forEach((item) => {
-        item.addEventListener("click", (e) => {
-          e.stopPropagation();
-          dd.querySelectorAll(".csm-dropdown-item").forEach((i) =>
-            i.classList.remove("active"),
-          );
-          item.classList.add("active");
-          selected.textContent = item.textContent;
-          if (hiddenInput) hiddenInput.value = item.dataset.value;
-          menu.classList.remove("open");
-          recalcTotal();
-        });
-      });
-    });
-
-    // Tashqariga bosganda dropdownni yopish
-    document.addEventListener("click", () => {
-      body
-        .querySelectorAll(".csm-dropdown-menu.open")
-        .forEach((m) => m.classList.remove("open"));
-    });
-
-    // Global autoPrint sozlamasidan default qiymat
-    const autoPrintDefault =
-      typeof currentSettings !== "undefined" &&
-      currentSettings &&
-      currentSettings.autoPrint !== false;
-    let printCheck = autoPrintDefault;
-    const printCheckEl = body.querySelector("#csm-print-check");
-    if (printCheckEl) printCheckEl.checked = autoPrintDefault;
-
-    body.querySelector("#csm-print-check").addEventListener("change", (e) => {
-      printCheck = e.target.checked;
-    });
-
-    body.querySelectorAll(".csm-method").forEach((el) => {
-      el.addEventListener("click", () => {
-        body
-          .querySelectorAll(".csm-method")
-          .forEach((m) => m.classList.remove("active"));
-        el.classList.add("active");
-        selectedMethod = el.dataset.method;
-        const mixedInputs = document.getElementById("csm-mixed-inputs");
-        if (mixedInputs)
-          mixedInputs.style.display =
-            selectedMethod === "mixed" ? "flex" : "none";
-      });
-    });
-
-    // Aralash to'lov inputlarini formatlash
-    ["csm-cash", "csm-card"].forEach((id) => {
-      const el = body.querySelector("#" + id);
-      if (el) setupNumericInput(el, () => {});
-    });
-
-    body
-      .querySelector("#csm-confirm-btn")
-      .addEventListener("click", async () => {
-        const btn = body.querySelector("#csm-confirm-btn");
-        btn.disabled = true;
-        btn.innerHTML =
-          '<span class="material-icons spin">sync</span> Saqlanmoqda...';
-
-        let paymentDetails = undefined;
-        if (selectedMethod === "mixed") {
-          paymentDetails = {
-            cash: parseAmountInputValue(
-              document.getElementById("csm-cash")?.value || 0,
-            ),
-            card: parseAmountInputValue(
-              document.getElementById("csm-card")?.value || 0,
-            ),
-          };
-          // Jami to'lovni hisoblash
-          const discountEnabledCheck =
-            document.getElementById("csm-discount-check")?.checked || false;
-          const discountValCheck = discountEnabledCheck
-            ? parseAmountInputValue(
-                document.getElementById("csm-discount")?.value || 0,
-              )
-            : 0;
-          const discountTypeCheck =
-            document.getElementById("csm-discount-type")?.value || "amount";
-          const taxEnabledCheck =
-            document.getElementById("csm-tax-check")?.checked || false;
-          const taxPctCheck = parseFloat(
-            document.getElementById("csm-tax-percent")?.value || 10,
-          );
-          const taxAmtCheck = taxEnabledCheck
-            ? Math.round((subtotal * taxPctCheck) / 100)
-            : 0;
-          let expectedTotal = subtotal + taxAmtCheck;
-          if (discountTypeCheck === "percent") {
-            expectedTotal = expectedTotal * (1 - discountValCheck / 100);
-          } else {
-            expectedTotal -= discountValCheck;
-          }
-          expectedTotal = Math.max(0, Math.round(expectedTotal));
-          const mixedSum = paymentDetails.cash + paymentDetails.card;
-          if (Math.abs(mixedSum - expectedTotal) > 1) {
-            showToast(
-              `To'lov summasi noto'g'ri! Kerak: ${formatNum(expectedTotal)} so'm, kiritilgan: ${formatNum(mixedSum)} so'm`,
-              "error",
-            );
-            btn.disabled = false;
-            btn.innerHTML =
-              '<span class="material-icons">check_circle</span>Yopish';
-            return;
-          }
-        }
-
-        const discountEnabled =
-          document.getElementById("csm-discount-check")?.checked || false;
-        const discountVal = discountEnabled
-          ? parseAmountInputValue(
-              document.getElementById("csm-discount")?.value || 0,
-            )
-          : 0;
-        const discountType =
-          document.getElementById("csm-discount-type")?.value || "amount";
-        const taxEnabled =
-          document.getElementById("csm-tax-check")?.checked || false;
-        const taxPct = parseFloat(
-          document.getElementById("csm-tax-percent")?.value || 10,
-        );
-        const taxAmt = taxEnabled ? Math.round((subtotal * taxPct) / 100) : 0;
-
-        const ok = await closeSale(order._id, selectedMethod, paymentDetails, {
-          discount: discountVal,
-          discountType,
-          tax: taxEnabled,
-          taxPercent: taxPct,
-          taxAmount: taxAmt,
-        });
-        if (ok) {
-          modal.style.display = "none";
-          fetchPendingOrders();
-          refreshHistoryIfActive();
-          // Agar global autoPrint yoqilgan bo'lsa, backend socket orqali avtomatik
-          // chiqaradi (ikki marta chiqarmaslik uchun bu yerda chop etmaymiz).
-          const autoPrintOn =
-            typeof currentSettings !== "undefined" &&
-            currentSettings &&
-            currentSettings.autoPrint !== false;
-          if (printCheck && !autoPrintOn && typeof sendToBackend === "function") {
-            sendToBackend({ type: "print-sale-check", payload: ok });
-          }
-        } else {
-          btn.disabled = false;
-          btn.innerHTML =
-            '<span class="material-icons">check_circle</span>Yopish';
-        }
-      });
-
-    if (closeBtn) {
-      const newCloseBtn = closeBtn.cloneNode(true);
-      closeBtn.parentNode.replaceChild(newCloseBtn, closeBtn);
-      newCloseBtn.addEventListener("click", () => {
-        modal.style.display = "none";
-      });
-    }
-    modal.style.display = "flex";
-  }
-
-  async function closeSale(saleId, paymentType, paymentDetails, extras) {
-    try {
-      // Backend faqat cash/card/mixed qabul qiladi
-      const pt = paymentType === "terminal" ? "card" : paymentType;
-      const body = { paymentType: pt };
-      if (paymentDetails) body.paymentDetails = paymentDetails;
-      if (extras) {
-        body.discount = extras.discount;
-        body.discountType = extras.discountType;
-        body.tax = extras.tax;
-        body.taxPercent = extras.taxPercent;
-        body.taxAmount = extras.taxAmount;
-      }
-      const res = await fetch(`${getServerUrl()}/api/sales/${saleId}/close`, {
-        method: "POST",
-        headers: getApiHeaders(),
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.message || "Yopishda xato", "error");
-        return null;
-      }
-      showToast(`${data.sale?.saleNumber} yopildi!`, "success");
-      return data.sale;
-    } catch (err) {
-      showToast("Xato: " + err.message, "error");
-      return null;
-    }
-  }
-
   // Umumiy API
   return {
     init,
@@ -3768,6 +2786,5 @@ const SaleModule = (() => {
     initHistory,
     fetchSaleHistory,
     refreshHistoryIfActive,
-    fetchPendingOrders,
   };
 })();
